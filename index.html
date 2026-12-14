@@ -1,0 +1,200 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#101827">
+<title>VR Cloud — النسخة الأولية</title>
+<style>
+:root{color-scheme:dark;--bg:#101827;--panel:#182438;--line:#2b3b54;--muted:#aab7ca;--accent:#7dd3fc;--ok:#86efac}
+*{box-sizing:border-box}body{margin:0;background:linear-gradient(140deg,#101827,#0b1220);color:#f4f7fb;font-family:system-ui,-apple-system,"Segoe UI",sans-serif}
+main{max-width:900px;margin:auto;padding:22px 16px 50px}.brand{display:flex;align-items:center;gap:12px;margin-bottom:20px}.logo{width:48px;height:48px;border-radius:15px;background:#1e3a5f;display:grid;place-items:center;font-size:25px}
+h1{font-size:25px;margin:0}p{color:var(--muted);line-height:1.7}.panel{background:#182438;border:1px solid var(--line);border-radius:18px;padding:17px;margin:14px 0}
+h2{font-size:18px;margin:0 0 12px}.tabs,.row{display:flex;gap:9px;flex-wrap:wrap}.tabs button{flex:1}
+button,select,textarea{font:inherit}button{border:0;border-radius:12px;padding:12px 15px;background:#2563eb;color:white;font-weight:650;cursor:pointer}
+button.secondary{background:#293950;color:#f4f7fb}button:disabled{opacity:.45;cursor:not-allowed}
+select,textarea{width:100%;background:#0d1726;color:#f4f7fb;border:1px solid #3a4b63;border-radius:12px;padding:11px;margin:7px 0 12px}
+textarea{min-height:110px;direction:ltr;text-align:left;font:12px ui-monospace,monospace;overflow-wrap:anywhere}
+label{display:block;color:#d8e2ef;font-size:14px;margin-top:10px}.muted{font-size:13px;color:var(--muted)}.status{padding:10px 12px;border-radius:12px;background:#0d1726;color:#cbd5e1;margin-top:12px;line-height:1.6}.status.ok{color:var(--ok)}
+#screen{background:#05080d;border:1px solid #334155;border-radius:15px;overflow:hidden;min-height:180px;display:flex;align-items:center;justify-content:center;position:relative}
+#screen video{display:none;width:100%;height:100%;object-fit:contain;background:#000}
+#screen.stereo{display:grid;grid-template-columns:1fr 1fr;gap:2px;align-items:stretch}
+#screen.stereo video{display:block;width:100%;height:100%;min-width:0;object-fit:contain}
+#screen.cinema video{display:block;max-height:65vh}
+#screen .placeholder{padding:35px;text-align:center;color:#94a3b8}
+#screen.stereo .placeholder{display:none}
+.smallbtn{padding:9px 12px;font-size:14px}
+.hidden{display:none!important}
+.notice{border-right:3px solid #fbbf24;padding:8px 12px;background:#332b19;color:#fde68a;border-radius:8px;font-size:13px;line-height:1.7}
+.footer{font-size:12px;color:#8292a8;text-align:center;margin-top:24px}
+</style>
+</head>
+<body>
+<main>
+  <div class="brand"><div class="logo">🥽</div><div><h1>VR Cloud</h1><div class="muted">نسخة أولية تجريبية — v0.1</div></div></div>
+  <p>مشاركة شاشة الكمبيوتر إلى الآيفون عبر اتصال WebRTC مباشر. افتح الصفحة نفسها على الجهازين، ثم انقل رمز الاتصال بينهما يدوياً.</p>
+  <div class="notice">هذه نسخة اختبار وليست تطبيقاً نهائياً. وضع VR يعرض صورتين متطابقتين (SBS)؛ لا يصنع عمقاً ثلاثي الأبعاد حقيقياً. تتبع الرأس يغيّر ميلان/زاوية الشاشة المسطحة فقط.</div>
+
+  <section class="panel">
+    <h2>1) اختر الجهاز</h2>
+    <div class="tabs">
+      <button id="desktopTab" onclick="setRole('desktop')">💻 الكمبيوتر</button>
+      <button id="phoneTab" class="secondary" onclick="setRole('phone')">📱 الآيفون</button>
+    </div>
+    <div id="roleHint" class="status">اختر «الكمبيوتر» على Windows، واختر «الآيفون» في Safari.</div>
+  </section>
+
+  <section class="panel" id="desktopPanel">
+    <h2>2) الكمبيوتر — إرسال الشاشة</h2>
+    <label>جودة البث</label>
+    <select id="quality"><option value="adaptive">تلقائية (Adaptive)</option><option value="720">720p</option><option value="1080">1080p</option></select>
+    <div class="row">
+      <button onclick="startShare()">بدء مشاركة الشاشة</button>
+      <button class="secondary" onclick="makeOffer()">إنشاء رمز الاتصال</button>
+    </div>
+    <label>رمز العرض — انسخه إلى الآيفون</label>
+    <textarea id="offerBox" placeholder="سيظهر رمز الاتصال هنا..." spellcheck="false"></textarea>
+    <button class="secondary smallbtn" onclick="copyText('offerBox')">نسخ رمز العرض</button>
+    <label>الصق هنا رمز الرد القادم من الآيفون</label>
+    <textarea id="answerBox" placeholder="الصق رمز الرد هنا..." spellcheck="false"></textarea>
+    <button onclick="acceptAnswer()">اتصال بالآيفون</button>
+  </section>
+
+  <section class="panel hidden" id="phonePanel">
+    <h2>2) الآيفون — استقبال الصورة</h2>
+    <label>الصق رمز العرض الذي نسخته من الكمبيوتر</label>
+    <textarea id="phoneOffer" placeholder="الصق رمز العرض هنا..." spellcheck="false"></textarea>
+    <button onclick="makeAnswer()">إنشاء رمز الرد</button>
+    <label>أرسل رمز الرد إلى الكمبيوتر</label>
+    <textarea id="phoneAnswer" placeholder="سيظهر رمز الرد هنا..." spellcheck="false"></textarea>
+    <button class="secondary smallbtn" onclick="copyText('phoneAnswer')">نسخ رمز الرد</button>
+  </section>
+
+  <section class="panel">
+    <h2>3) العرض والتحكم</h2>
+    <label>وضع العرض</label>
+    <select id="viewMode" onchange="applyMode()"><option value="cinema">Cinema — شاشة واحدة</option><option value="stereo">VR — صورتان جنباً إلى جنب</option></select>
+    <div class="row">
+      <button class="secondary" onclick="enableHeadTracking()">تفعيل تتبع الرأس</button>
+      <button class="secondary" onclick="disableHeadTracking()">إيقاف تتبع الرأس</button>
+      <button class="secondary" onclick="goFullscreen()">ملء الشاشة</button>
+    </div>
+    <div id="screen" class="cinema">
+      <div class="placeholder">ستظهر شاشة الكمبيوتر هنا بعد الاتصال.</div>
+      <video id="remoteVideo" autoplay playsinline muted></video>
+      <video id="remoteVideo2" autoplay playsinline muted></video>
+    </div>
+    <div id="connectionStatus" class="status">الحالة: غير متصل.</div>
+    <p class="muted">تتبع الرأس يحتاج السماح بحساسات الحركة في Safari. لا يتم إرسال حركة الرأس إلى الكمبيوتر ولا تحريك الماوس.</p>
+  </section>
+
+  <section class="panel">
+    <h2>معلومات مهمة</h2>
+    <ul class="muted" style="line-height:1.9">
+      <li>الجهازان يجب أن يكونا على شبكة Wi-Fi نفسها، ويفضل 5GHz.</li>
+      <li>لأسباب أمنية، مشاركة الشاشة وحساسات الحركة تتطلب فتح الصفحة عبر HTTPS.</li>
+      <li>قد يمنع المتصفح الاتصال المباشر بسبب إعدادات الراوتر أو قيود الشبكة.</li>
+      <li>لا توجد خوادم فيديو مدفوعة في هذه النسخة؛ نقل الفيديو مباشر بين الجهازين.</li>
+    </ul>
+  </section>
+  <div class="footer">VR Cloud prototype • لا يتم حفظ أو رفع محتوى الشاشة إلى خادم في هذه النسخة.</div>
+</main>
+<script>
+let role='desktop', pc=null, localStream=null, headOn=false, orientHandler=null, lastOrientation=null;
+const $=id=>document.getElementById(id);
+function setRole(r){
+ role=r; $('desktopPanel').classList.toggle('hidden',r!=='desktop'); $('phonePanel').classList.toggle('hidden',r!=='phone');
+ $('desktopTab').className=r==='desktop'?'':'secondary'; $('phoneTab').className=r==='phone'?'':'secondary';
+ $('roleHint').textContent=r==='desktop'?'هذا الجهاز سيرسل شاشة الكمبيوتر. ابدأ مشاركة الشاشة ثم أنشئ رمز الاتصال.':'هذا الجهاز سيستقبل شاشة الكمبيوتر. الصق رمز العرض ثم أنشئ رمز الرد.';
+}
+function status(msg,ok=false){$('connectionStatus').textContent=msg;$('connectionStatus').className='status'+(ok?' ok':'')}
+function newPC(){
+ if(pc)pc.close();
+ pc=new RTCPeerConnection({iceServers:[{urls:'stun:stun.l.google.com:19302'}]});
+ pc.onconnectionstatechange=()=>status('حالة الاتصال: '+pc.connectionState,pc.connectionState==='connected');
+ pc.oniceconnectionstatechange=()=>status('حالة ICE: '+pc.iceConnectionState,pc.iceConnectionState==='connected');
+ pc.ontrack=e=>{
+  const v=$('remoteVideo'),v2=$('remoteVideo2');
+  v.srcObject=e.streams[0];v2.srcObject=e.streams[0];
+  v.style.display='block';$('screen').querySelector('.placeholder')?.classList.add('hidden');
+  applyMode();v.play().catch(()=>{});v2.play().catch(()=>{});
+ };
+ pc.onicecandidateerror=e=>console.warn('ICE error',e);
+ return pc;
+}
+async function waitIce(p){
+ if(p.iceGatheringState==='complete')return;
+ await new Promise(resolve=>{
+  const timer=setTimeout(resolve,12000);
+  p.addEventListener('icegatheringstatechange',()=>{if(p.iceGatheringState==='complete'){clearTimeout(timer);resolve();}});
+ });
+}
+async function startShare(){
+ try{
+  if(!navigator.mediaDevices?.getDisplayMedia)throw new Error('مشاركة الشاشة غير مدعومة هنا. افتح الصفحة في Chrome أو Edge على Windows عبر HTTPS.');
+  const q=$('quality').value;
+  const video=q==='720'?{width:{ideal:1280},height:{ideal:720},frameRate:{ideal:30,max:30}}:q==='1080'?{width:{ideal:1920},height:{ideal:1080},frameRate:{ideal:30,max:30}}:{width:{ideal:1600},height:{ideal:900},frameRate:{ideal:30,max:30}};
+  localStream=await navigator.mediaDevices.getDisplayMedia({video,audio:false});
+  status('تم اختيار الشاشة. أنشئ رمز الاتصال الآن.',true);
+ }catch(e){status('تعذر مشاركة الشاشة: '+e.message);}
+}
+async function makeOffer(){
+ try{
+  if(!localStream)await startShare();
+  if(!localStream)return;
+  const p=newPC();localStream.getTracks().forEach(t=>p.addTrack(t,localStream));
+  const offer=await p.createOffer();await p.setLocalDescription(offer);await waitIce(p);
+  $('offerBox').value=JSON.stringify(p.localDescription);
+  status('تم إنشاء رمز العرض. انسخه إلى الآيفون.',true);
+ }catch(e){status('تعذر إنشاء الاتصال: '+e.message);}
+}
+async function makeAnswer(){
+ try{
+  const raw=$('phoneOffer').value.trim();if(!raw)throw new Error('الصق رمز العرض أولاً.');
+  const p=newPC();await p.setRemoteDescription(JSON.parse(raw));
+  const answer=await p.createAnswer();await p.setLocalDescription(answer);await waitIce(p);
+  $('phoneAnswer').value=JSON.stringify(p.localDescription);
+  status('تم إنشاء الرد. انسخه وأرسله إلى الكمبيوتر.',true);
+ }catch(e){status('تعذر إنشاء الرد: '+e.message);}
+}
+async function acceptAnswer(){
+ try{
+  const raw=$('answerBox').value.trim();if(!pc||!raw)throw new Error('أنشئ رمز العرض أولاً ثم الصق رمز الرد.');
+  await pc.setRemoteDescription(JSON.parse(raw));status('تم إرسال الرد. جارٍ الاتصال...',true);
+ }catch(e){status('تعذر إكمال الاتصال: '+e.message);}
+}
+async function copyText(id){
+ try{await navigator.clipboard.writeText($(id).value);status('تم النسخ.',true);}
+ catch(e){$(id).select();status('حدد النص وانسخه يدوياً.',false);}
+}
+function applyMode(){
+ const s=$('screen'),v=$('remoteVideo'),v2=$('remoteVideo2'),m=$('viewMode').value;
+ s.className=m;v.style.transform='';v2.style.transform='';
+ v2.style.display=(m==='stereo' && v.srcObject)?'block':'none';
+ if(v.srcObject)v.style.display='block';
+}
+function goFullscreen(){const s=$('screen');if(s.requestFullscreen)s.requestFullscreen().catch(()=>{});}
+async function enableHeadTracking(){
+ try{
+  if(!('DeviceOrientationEvent' in window))throw new Error('حساس اتجاه الجهاز غير متاح في هذا المتصفح.');
+  if(typeof DeviceOrientationEvent.requestPermission==='function'){
+   const result=await DeviceOrientationEvent.requestPermission();if(result!=='granted')throw new Error('لم يتم السماح بحساسات الحركة.');
+  }
+  headOn=true;
+  orientHandler=e=>{
+   if(e.beta==null||e.gamma==null)return;
+   const x=Math.max(-12,Math.min(12,e.gamma/4));
+   const y=Math.max(-10,Math.min(10,(e.beta-45)/5));
+   const transform=`perspective(900px) rotateY(${x}deg) rotateX(${-y}deg) scale(0.96)`;
+   $('remoteVideo').style.transform=transform;
+   $('remoteVideo2').style.transform=transform;
+  };
+  window.addEventListener('deviceorientation',orientHandler);
+  status('تم تفعيل تتبع الرأس محلياً. لن يتحرك ماوس الكمبيوتر.',true);
+ }catch(e){status('تعذر تفعيل تتبع الرأس: '+e.message);}
+}
+function disableHeadTracking(){headOn=false;if(orientHandler)window.removeEventListener('deviceorientation',orientHandler);$('remoteVideo').style.transform='';$('remoteVideo2').style.transform='';status('تم إيقاف تتبع الرأس.');}
+setRole('desktop');applyMode();
+</script>
+</body>
+</html>
