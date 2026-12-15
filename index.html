@@ -5,9 +5,9 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
 <meta name="theme-color" content="#000000">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<title>VR Cloud v0.5</title>
+<title>VR Cloud v1.0</title>
 <style>
-:root{color-scheme:dark;--bg:#0b1220;--panel:#121e30;--line:#26364d;--txt:#edf4ff;--muted:#a9bad0;--blue:#4388ef;--green:#20b77a;--orange:#e6a23c}
+:root{color-scheme:dark;--bg:#0b1220;--panel:#121e30;--line:#26364d;--txt:#edf4ff;--muted:#a9bad0;--blue:#4388ef;--green:#20b77a;--orange:#e6a23c;--purple:#8b5cf6}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;padding:0;background:#000;color:var(--txt);font-family:system-ui,sans-serif;min-height:100%;height:100%}
 body{background:linear-gradient(145deg,#0b1220,#14243a)}
@@ -18,12 +18,14 @@ header p,.muted{color:var(--muted);line-height:1.6;font-size:14px}
 .card{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:14px;margin:12px 0}
 h2{font-size:17px;margin:0 0 10px}
 .roles,.actions{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
-button{border:0;border-radius:12px;padding:11px 14px;font-weight:700;font-size:14px;background:var(--blue);color:#fff;cursor:pointer}
+button{border:0;border-radius:12px;padding:11px 14px;font-weight:700;font-size:14px;background:var(--blue);color:#fff;cursor:pointer;transition:opacity .15s}
+button:active{opacity:.8}
 button.secondary{background:#2b3b52}
 button.green{background:var(--green)}
 button.orange{background:var(--orange);color:#111}
-button:disabled{opacity:.45}
-input{width:100%;padding:13px;border-radius:12px;border:1px solid var(--line);background:#091321;color:#fff;font-size:22px;letter-spacing:5px;text-align:center}
+button.purple{background:var(--purple);color:#fff}
+button:disabled{opacity:.45;cursor:not-allowed}
+input[type="text"], input[inputmode="numeric"]{width:100%;padding:13px;border-radius:12px;border:1px solid var(--line);background:#091321;color:#fff;font-size:22px;letter-spacing:5px;text-align:center}
 label{display:block;margin:10px 0 6px;color:var(--muted);font-size:14px}
 .hidden{display:none!important}
 .status{padding:10px 12px;border-radius:10px;background:#0a1728;color:#cfe0f6;margin-top:10px;line-height:1.55;white-space:pre-wrap;font-size:13px}
@@ -38,7 +40,7 @@ footer{text-align:center;color:var(--muted);font-size:12px;margin-top:8px}
 select{padding:9px 10px;border-radius:10px;background:#091321;color:#fff;border:1px solid var(--line);font-size:14px}
 
 /* ===== Viewer ===== */
-.viewer-wrap{position:relative;background:#000;border-radius:12px;overflow:hidden}
+.viewer-wrap{position:relative;background:#000;border-radius:12px;overflow:hidden;margin-top:10px}
 .viewer{width:100%;background:#000}
 
 .viewer.cinema video.single{
@@ -56,7 +58,7 @@ select{padding:9px 10px;border-radius:10px;background:#091321;color:#fff;border:
   height:42vh;
   max-height:70vh;
   background:#000;
-  gap:0;
+  gap:2px;
 }
 .viewer.stereo .eye{
   flex:1 1 50%;
@@ -64,55 +66,122 @@ select{padding:9px 10px;border-radius:10px;background:#091321;color:#fff;border:
   overflow:hidden;
   position:relative;
   background:#000;
+  display:flex;
+  align-items:center;
+  justify-content:center;
 }
 .viewer.stereo .eye video{
   width:100%;
   height:100%;
-  object-fit:cover;
+  object-fit:contain;
   display:block;
   background:#000;
-  border:none;
-  border-radius:0;
+  transform:scale(var(--vr-scale, 1));
+  transform-origin:center center;
+  transition:transform 0.1s ease-out;
 }
 
-body.vr-active{
+/* ===== Fullscreen Modes (Cinema & VR) ===== */
+body.fs-active{
   background:#000;
+  overflow:hidden;
 }
-body.vr-active main{
+body.fs-active main{
   max-width:100%;
   padding:0;
   margin:0;
 }
-body.vr-active .card:not(#viewerPanel),
-body.vr-active header,
-body.vr-active footer{
+body.fs-active .card:not(#viewerPanel),
+body.fs-active header,
+body.fs-active footer,
+body.fs-active #viewerPanel > h2,
+body.fs-active #vrNote{
   display:none !important;
 }
-body.vr-active #viewerPanel{
+body.fs-active #viewerPanel{
   margin:0;
   border:none;
   border-radius:0;
   padding:0;
   background:#000;
-  min-height:100vh;
-}
-body.vr-active .viewer.stereo{
+  width:100vw;
   height:100vh;
-  max-height:100vh;
+  height:100dvh;
+}
+body.fs-active .viewer-wrap{
+  margin:0;
+  border-radius:0;
+  width:100%;
+  height:100%;
+}
+body.fs-active .viewer.cinema,
+body.fs-active .viewer.cinema video.single{
+  width:100%;
+  height:100%;
+  max-height:100%;
   border-radius:0;
 }
-body.vr-active .viewer-wrap{
+body.fs-active .viewer.stereo{
+  width:100%;
+  height:100%;
+  max-height:100%;
   border-radius:0;
 }
-body.vr-active .actions{
+
+/* Floating Controls inside Fullscreen */
+body.fs-active #viewerControls{
   position:fixed;
-  bottom:12px;
-  left:0;
-  right:0;
+  bottom:14px;
+  left:50%;
+  transform:translateX(-50%);
+  z-index:30;
+  background:rgba(18, 30, 48, 0.85);
+  backdrop-filter:blur(6px);
+  padding:8px 12px;
+  border-radius:14px;
+  border:1px solid rgba(255,255,255,0.15);
+  width:max-content;
+  max-width:95vw;
   justify-content:center;
-  z-index:20;
-  padding:0 10px;
-  opacity:0.85;
+}
+body.fs-active.controls-hidden #viewerControls{
+  display:none !important;
+}
+
+/* Toggle HUD Button in Fullscreen */
+#toggleHudBtn{
+  position:fixed;
+  top:12px;
+  right:12px;
+  z-index:35;
+  background:rgba(18, 30, 48, 0.7);
+  border:1px solid rgba(255,255,255,0.2);
+  padding:8px 12px;
+  font-size:12px;
+  border-radius:10px;
+}
+
+/* VR Scale Control */
+.scale-box{
+  display:flex;
+  align-items:center;
+  gap:8px;
+  background:#091321;
+  padding:6px 10px;
+  border-radius:10px;
+  border:1px solid var(--line);
+}
+.scale-box input[type="range"]{
+  width:110px;
+  accent-color:var(--purple);
+  cursor:pointer;
+}
+.scale-val{
+  font-size:12px;
+  font-weight:bold;
+  min-width:38px;
+  text-align:center;
+  direction:ltr;
 }
 
 .play-overlay{
@@ -131,7 +200,7 @@ body.vr-active .actions{
 <header>
   <h1>VR Cloud</h1>
   <p>مشاركة شاشة الكمبيوتر إلى الآيفون عبر WebRTC</p>
-  <span class="small">v0.5 — إعادة اتصال + مدة أطول + محاولة إبقاء الشاشة</span>
+  <span class="small">v1.0 — النسخة النهائية (تحكم بمقاس VR + ملء شاشة منفصل)</span>
 </header>
 
 <section class="card">
@@ -174,19 +243,29 @@ body.vr-active .actions{
 
 <section class="card hidden" id="viewerPanel">
   <h2>العرض</h2>
+  <button id="toggleHudBtn" class="hidden">إخفاء / إظهار الأزرار</button>
+
   <div class="actions" id="viewerControls">
-    <label>الوضع:
-      <select id="viewMode">
-        <option value="cinema">Cinema (شاشة واحدة)</option>
-        <option value="stereo">VR Split (عينين)</option>
-      </select>
-    </label>
-    <button id="fullscreenBtn" class="secondary">ملء الشاشة / VR</button>
-    <button id="manualPlayBtn" class="orange hidden">▶ تشغيل الفيديو</button>
-    <button id="exitVrBtn" class="secondary hidden">خروج من VR</button>
+    <select id="viewMode">
+      <option value="cinema">وضع السينما (شاشة واحدة)</option>
+      <option value="stereo">وضع VR (عينين)</option>
+    </select>
+
+    <button id="fsCinemaBtn" class="blue">ملء الشاشة (سينما)</button>
+    <button id="fsVrBtn" class="purple">ملء الشاشة (VR)</button>
+
+    <div class="scale-box hidden" id="vrScaleControl">
+      <span class="small">مقاس VR:</span>
+      <input type="range" id="vrScaleSlider" min="50" max="150" value="100" step="2">
+      <span class="scale-val" id="vrScaleText">100%</span>
+      <button id="resetScaleBtn" class="secondary" style="padding:4px 8px;font-size:11px">إعادة</button>
+    </div>
+
+    <button id="manualPlayBtn" class="orange hidden">▶ تشغيل</button>
+    <button id="exitFsBtn" class="err hidden" style="background:#a64450">خروج من ملء الشاشة</button>
   </div>
 
-  <div class="viewer-wrap">
+  <div class="viewer-wrap" id="viewerWrap">
     <div id="viewer" class="viewer cinema">
       <video id="remoteVideo" class="single" autoplay playsinline webkit-playsinline></video>
       <div class="eye left hidden" id="leftEye">
@@ -202,19 +281,18 @@ body.vr-active .actions{
     </div>
   </div>
 
-  <p class="muted" id="vrNote">وضع VR يقسم الشاشة إلى نصفين (نفس الصورة لكل عين) ليناسب نظارة الهاتف. ليس 3D حقيقي.</p>
+  <p class="muted" id="vrNote">في وضع VR: استخدم شريط "مقاس VR" لتصغير أو تكبير الشاشة داخل النظارة حتى ترى الزوايا كاملة بوضوح.</p>
 </section>
 
 <section class="card">
   <h2>ملاحظات</h2>
   <p class="muted">
     - الرمز يبقى صالحاً حوالي 4 ساعات.<br>
-    - عند قفل الشاشة قد ينقطع الاتصال (قيد نظام iOS).<br>
-    - استخدم زر "إعادة الاتصال" للرجوع بسرعة بنفس الرمز.<br>
-    - يُفضل إبقاء الشاشة مفتوحة أثناء المشاهدة.
+    - عند قفل الشاشة قد ينقطع الاتصال (قيد نظام iOS)؛ استخدم زر "إعادة الاتصال" للرجوع فوراً.<br>
+    - للحصول على أفضل تجربة في وضع VR، اقلب الآيفون بالعرض (Landscape).
   </p>
 </section>
-<footer>VR Cloud v0.5</footer>
+<footer>VR Cloud v1.0</footer>
 </main>
 
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
@@ -234,9 +312,7 @@ body.vr-active .actions{
     appId: '1:311942508308:web:654a48d7ee67d20cca9c01'
   };
 
-  // 4 ساعات
   const ROOM_TTL_MS = 4 * 60 * 60 * 1000;
-
   const $ = id => document.getElementById(id);
 
   let db, pc, stream, room, code, role;
@@ -291,11 +367,10 @@ body.vr-active .actions{
       const cls = state === 'connected' ? 'ok' : (state === 'failed' || state === 'disconnected' ? 'err' : '');
       msg(statusId, 'حالة الاتصال: ' + state, cls);
 
-      // على الآيفون: أظهر زر إعادة الاتصال عند الانقطاع
       if (role === 'phone') {
         if (state === 'failed' || state === 'disconnected' || state === 'closed') {
           $('reconnectBtn').classList.remove('hidden');
-          msg('phoneStatus', 'انقطع الاتصال. يمكنك الضغط على "إعادة الاتصال" بنفس الرمز.', 'warn');
+          msg('phoneStatus', 'انقطع الاتصال. اضغط على "إعادة الاتصال" بنفس الرمز.', 'warn');
         } else if (state === 'connected') {
           $('reconnectBtn').classList.add('hidden');
         }
@@ -306,7 +381,7 @@ body.vr-active .actions{
     pc.oniceconnectionstatechange = () => {
       if (pc.iceConnectionState === 'failed') {
         const statusId = role === 'desktop' ? 'desktopStatus' : 'phoneStatus';
-        msg(statusId, 'تعذر الاتصال المباشر (ICE failed). قد تحتاج الشبكة إلى TURN أو جرب شبكة أخرى.', 'err');
+        msg(statusId, 'تعذر الاتصال المباشر. تأكد أن الجهازين على نفس الشبكة.', 'err');
         if (role === 'phone') $('reconnectBtn').classList.remove('hidden');
       }
       updateDiagnostics();
@@ -335,37 +410,27 @@ body.vr-active .actions{
     const lines = [];
     lines.push('PC: ' + (pc.connectionState || '-'));
     lines.push('ICE: ' + (pc.iceConnectionState || '-'));
-    lines.push('Signaling: ' + (pc.signalingState || '-'));
 
     if (role === 'phone') {
       const v = $('remoteVideo');
       const lv = $('leftVideo');
-      lines.push('VideoTrack: ' + (videoTrackReceived ? 'YES' : 'NO'));
-      lines.push('srcObject: ' + (currentStream ? 'YES' : 'NO'));
-      lines.push('W×H: ' + (v.videoWidth || lv.videoWidth || 0) + 'x' + (v.videoHeight || lv.videoHeight || 0));
+      lines.push('Video: ' + (videoTrackReceived ? 'YES' : 'NO'));
+      lines.push('Res: ' + (v.videoWidth || lv.videoWidth || 0) + 'x' + (v.videoHeight || lv.videoHeight || 0));
       setDiag('phoneDiag', lines.join(' | '));
     } else {
-      const local = $('localPreview');
       const tracks = stream ? stream.getVideoTracks().length : 0;
-      lines.push('LocalTracks: ' + tracks);
-      lines.push('LocalPreview: ' + (local.srcObject ? 'YES' : 'NO'));
+      lines.push('Tracks: ' + tracks);
       setDiag('desktopDiag', lines.join(' | '));
     }
   }
 
-  // ===== Wake Lock (محاولة إبقاء الشاشة مفتوحة) =====
+  // ===== Wake Lock =====
   async function requestWakeLock() {
     try {
       if ('wakeLock' in navigator) {
         wakeLock = await navigator.wakeLock.request('screen');
-        wakeLock.addEventListener('release', () => {
-          console.log('Wake Lock released');
-        });
-        console.log('Wake Lock active');
       }
-    } catch (err) {
-      console.warn('Wake Lock failed:', err);
-    }
+    } catch (_) {}
   }
 
   async function releaseWakeLock() {
@@ -377,14 +442,13 @@ body.vr-active .actions{
     } catch (_) {}
   }
 
-  // إعادة طلب Wake Lock عند العودة للصفحة
   document.addEventListener('visibilitychange', async () => {
     if (document.visibilityState === 'visible' && role === 'phone' && pc && pc.connectionState === 'connected') {
       await requestWakeLock();
     }
   });
 
-  // ===== Apply stream =====
+  // ===== Stream & View Mode =====
   function applyStreamToVideos(mediaStream) {
     currentStream = mediaStream;
     const mode = $('viewMode').value;
@@ -414,8 +478,7 @@ body.vr-active .actions{
       p.then(() => {
         hidePlayButtons();
         updateDiagnostics();
-      }).catch(err => {
-        console.warn('play failed', err);
+      }).catch(() => {
         showPlayButtons();
         updateDiagnostics();
       });
@@ -438,6 +501,7 @@ body.vr-active .actions{
     const single = $('remoteVideo');
     const leftEye = $('leftEye');
     const rightEye = $('rightEye');
+    const scaleCtrl = $('vrScaleControl');
 
     if (mode === 'stereo') {
       viewer.classList.remove('cinema');
@@ -445,16 +509,60 @@ body.vr-active .actions{
       single.classList.add('hidden');
       leftEye.classList.remove('hidden');
       rightEye.classList.remove('hidden');
+      scaleCtrl.classList.remove('hidden');
     } else {
       viewer.classList.remove('stereo');
       viewer.classList.add('cinema');
       single.classList.remove('hidden');
       leftEye.classList.add('hidden');
       rightEye.classList.add('hidden');
+      scaleCtrl.classList.add('hidden');
     }
 
     if (currentStream) {
       applyStreamToVideos(currentStream);
+    }
+  }
+
+  // ===== VR Scale Control =====
+  function updateVrScale(val) {
+    const num = Number(val);
+    $('vrScaleText').textContent = num + '%';
+    $('viewer').style.setProperty('--vr-scale', (num / 100).toFixed(2));
+  }
+
+  // ===== Fullscreen Controls (Cinema & VR) =====
+  function enterFullscreenMode(targetMode) {
+    $('viewMode').value = targetMode;
+    setViewMode(targetMode);
+
+    document.body.classList.add('fs-active');
+    document.body.classList.remove('controls-hidden');
+    $('exitFsBtn').classList.remove('hidden');
+    $('toggleHudBtn').classList.remove('hidden');
+    $('fsCinemaBtn').classList.add('hidden');
+    $('fsVrBtn').classList.add('hidden');
+    requestWakeLock();
+
+    const wrap = $('viewerWrap');
+    if (wrap.requestFullscreen) {
+      wrap.requestFullscreen().catch(() => {});
+    } else if (wrap.webkitRequestFullscreen) {
+      wrap.webkitRequestFullscreen();
+    }
+  }
+
+  function exitFullscreenMode() {
+    document.body.classList.remove('fs-active');
+    document.body.classList.remove('controls-hidden');
+    $('exitFsBtn').classList.add('hidden');
+    $('toggleHudBtn').classList.add('hidden');
+    $('fsCinemaBtn').classList.remove('hidden');
+    $('fsVrBtn').classList.remove('hidden');
+
+    if (document.fullscreenElement || document.webkitFullscreenElement) {
+      if (document.exitFullscreen) document.exitFullscreen().catch(() => {});
+      else if (document.webkitExitFullscreen) document.webkitExitFullscreen();
     }
   }
 
@@ -561,7 +669,6 @@ body.vr-active .actions{
     videoTrackReceived = false;
     currentStream = null;
 
-    // نظف الاتصال القديم
     if (pc) {
       try { pc.close(); } catch (_) {}
       pc = null;
@@ -587,9 +694,7 @@ body.vr-active .actions{
       hidePlayButtons();
 
       pc.ontrack = (e) => {
-        console.log('ontrack', e);
         videoTrackReceived = true;
-
         const inboundStream = (e.streams && e.streams[0])
           ? e.streams[0]
           : new MediaStream([e.track]);
@@ -611,7 +716,6 @@ body.vr-active .actions{
           };
         });
 
-        // حاول إبقاء الشاشة مفتوحة
         requestWakeLock();
         updateDiagnostics();
       };
@@ -707,7 +811,6 @@ body.vr-active .actions{
       stream.getTracks().forEach(t => t.stop());
       stream = null;
     }
-    // لا نحذف الغرفة فوراً من جهة الهاتف، فقط من الكمبيوتر
     if (room && role === 'desktop') {
       room.remove().catch(() => {});
     }
@@ -730,46 +833,11 @@ body.vr-active .actions{
     $('roomBox').classList.add('hidden');
     $('localPreview').classList.add('hidden');
     hidePlayButtons();
-    exitVrMode();
+    exitFullscreenMode();
 
     setDiag('desktopDiag', '');
     setDiag('phoneDiag', '');
     msg(role === 'desktop' ? 'desktopStatus' : 'phoneStatus', 'تم إيقاف الاتصال.');
-  }
-
-  // ===== Fullscreen / VR =====
-  function enterVrMode() {
-    document.body.classList.add('vr-active');
-    $('exitVrBtn').classList.remove('hidden');
-    $('viewMode').value = 'stereo';
-    setViewMode('stereo');
-    requestWakeLock();
-  }
-
-  function exitVrMode() {
-    document.body.classList.remove('vr-active');
-    $('exitVrBtn').classList.add('hidden');
-  }
-
-  function goFullscreen() {
-    if (role === 'phone' || /iPhone|iPad|iPod|Android/i.test(navigator.userAgent)) {
-      enterVrMode();
-      const wrap = document.querySelector('.viewer-wrap');
-      if (wrap.requestFullscreen) {
-        wrap.requestFullscreen().catch(() => {});
-      } else if (wrap.webkitRequestFullscreen) {
-        wrap.webkitRequestFullscreen();
-      }
-      return;
-    }
-
-    const video = $('remoteVideo');
-    if (video.webkitEnterFullscreen) {
-      try { video.webkitEnterFullscreen(); return; } catch (e) {}
-    }
-    const el = $('viewer');
-    if (el.requestFullscreen) el.requestFullscreen().catch(() => {});
-    else if (el.webkitRequestFullscreen) el.webkitRequestFullscreen();
   }
 
   // ===== Events =====
@@ -782,8 +850,20 @@ body.vr-active .actions{
   $('phoneStopBtn').onclick = stop;
   $('manualPlayBtn').onclick = manualPlay;
   $('overlayPlayBtn').onclick = manualPlay;
-  $('fullscreenBtn').onclick = goFullscreen;
-  $('exitVrBtn').onclick = exitVrMode;
+
+  $('fsCinemaBtn').onclick = () => enterFullscreenMode('cinema');
+  $('fsVrBtn').onclick = () => enterFullscreenMode('stereo');
+  $('exitFsBtn').onclick = exitFullscreenMode;
+
+  $('toggleHudBtn').onclick = () => {
+    document.body.classList.toggle('controls-hidden');
+  };
+
+  $('vrScaleSlider').oninput = e => updateVrScale(e.target.value);
+  $('resetScaleBtn').onclick = () => {
+    $('vrScaleSlider').value = 100;
+    updateVrScale(100);
+  };
 
   $('joinCode').oninput = e => {
     e.target.value = e.target.value.replace(/\D/g, '').slice(0, 6);
@@ -794,6 +874,7 @@ body.vr-active .actions{
   };
 
   setViewMode('cinema');
+  updateVrScale(100);
 })();
 </script>
 </body>
