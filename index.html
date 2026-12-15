@@ -1,0 +1,921 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<meta name="theme-color" content="#000000">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>VR Cloud v1.2</title>
+<style>
+:root{color-scheme:dark;--bg:#0b1220;--panel:#121e30;--line:#26364d;--txt:#edf4ff;--muted:#a9bad0;--blue:#4388ef;--green:#20b77a;--orange:#e6a23c;--purple:#8b5cf6;--red:#d94854}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;padding:0;background:#000;color:var(--txt);font-family:system-ui,sans-serif;min-height:100%;height:100%}
+body{background:linear-gradient(145deg,#0b1220,#14243a)}
+main{max-width:900px;margin:auto;padding:16px 12px 40px}
+header{text-align:center;padding:12px 0}
+h1{margin:0;font-size:26px}
+header p,.muted{color:var(--muted);line-height:1.6;font-size:14px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:14px;margin:12px 0}
+h2{font-size:17px;margin:0 0 10px}
+.roles,.actions{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+button{border:0;border-radius:12px;padding:11px 14px;font-weight:700;font-size:14px;background:var(--blue);color:#fff;cursor:pointer;transition:opacity .15s}
+button:active{opacity:.8}
+button.secondary{background:#2b3b52}
+button.green{background:var(--green)}
+button.orange{background:var(--orange);color:#111}
+button.purple{background:var(--purple);color:#fff}
+button.red{background:var(--red);color:#fff}
+button:disabled{opacity:.45;cursor:not-allowed}
+input[type="text"], input[inputmode="numeric"]{width:100%;padding:13px;border-radius:12px;border:1px solid var(--line);background:#091321;color:#fff;font-size:22px;letter-spacing:5px;text-align:center}
+label{display:block;margin:10px 0 6px;color:var(--muted);font-size:14px}
+.hidden{display:none!important}
+.status{padding:10px 12px;border-radius:10px;background:#0a1728;color:#cfe0f6;margin-top:10px;line-height:1.55;white-space:pre-wrap;font-size:13px}
+.ok{border:1px solid #1c805d}
+.err{border:1px solid #a64450}
+.warn{border:1px solid #b88a2a}
+.code{font-size:32px;letter-spacing:7px;text-align:center;font-weight:800;padding:12px;color:#a9d2ff;direction:ltr}
+.small{font-size:12px;color:var(--muted)}
+footer{text-align:center;color:var(--muted);font-size:12px;margin-top:8px}
+.diag{font-size:11px;color:#9fb4d0;line-height:1.5;margin-top:6px;direction:ltr;text-align:left}
+.local-preview{max-height:160px;margin-top:10px;border:1px solid var(--line);border-radius:10px;width:100%;object-fit:contain;background:#000}
+select{padding:9px 10px;border-radius:10px;background:#091321;color:#fff;border:1px solid var(--line);font-size:14px}
+
+/* ===== Viewer ===== */
+.viewer-wrap{position:relative;background:#000;border-radius:12px;overflow:hidden;margin-top:10px}
+.viewer{width:100%;background:#000}
+
+.viewer.cinema video.single{
+  width:100%;
+  max-height:55vh;
+  display:block;
+  object-fit:contain;
+  background:#000;
+  border-radius:12px;
+}
+
+/* VR Split View (Always LTR so Left Eye is Left and Right Eye is Right) */
+.viewer.stereo{
+  display:flex;
+  direction:ltr;
+  width:100%;
+  height:42vh;
+  max-height:70vh;
+  background:#000;
+  gap:0;
+}
+.viewer.stereo .eye{
+  flex:1 1 50%;
+  width:50%;
+  height:100%;
+  overflow:hidden;
+  position:relative;
+  background:#000;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+}
+/* IPD / Optical Center Shift: Left eye shifts slightly right (+), Right eye shifts slightly left (-) */
+.viewer.stereo .eye.left{
+  padding-left:var(--vr-ipd, 0px);
+}
+.viewer.stereo .eye.right{
+  padding-right:var(--vr-ipd, 0px);
+}
+.viewer.stereo .eye video{
+  width:var(--vr-size, 75%);
+  height:var(--vr-size, 75%);
+  max-width:100%;
+  max-height:100%;
+  object-fit:contain;
+  display:block;
+  background:#000;
+  transition:width 0.1s ease-out, height 0.1s ease-out;
+}
+
+/* ===== Fullscreen Modes (Cinema & VR) ===== */
+body.fs-active{
+  background:#000;
+  overflow:hidden;
+}
+body.fs-active main{
+  max-width:100%;
+  padding:0;
+  margin:0;
+}
+body.fs-active .card:not(#viewerPanel),
+body.fs-active header,
+body.fs-active footer,
+body.fs-active #viewerPanel > h2,
+body.fs-active #vrNote{
+  display:none !important;
+}
+body.fs-active #viewerPanel{
+  margin:0;
+  border:none;
+  border-radius:0;
+  padding:0;
+  background:#000;
+  width:100vw;
+  height:100vh;
+  height:100dvh;
+}
+body.fs-active .viewer-wrap{
+  margin:0;
+  border-radius:0;
+  width:100%;
+  height:100%;
+}
+body.fs-active .viewer.cinema,
+body.fs-active .viewer.cinema video.single{
+  width:100%;
+  height:100%;
+  max-height:100%;
+  border-radius:0;
+}
+body.fs-active .viewer.stereo{
+  width:100%;
+  height:100%;
+  max-height:100%;
+  border-radius:0;
+}
+
+/* Floating Controls inside Fullscreen */
+body.fs-active #viewerControls{
+  position:fixed;
+  bottom:12px;
+  left:50%;
+  transform:translateX(-50%);
+  z-index:30;
+  background:rgba(18, 30, 48, 0.92);
+  backdrop-filter:blur(6px);
+  padding:8px 10px;
+  border-radius:14px;
+  border:1px solid rgba(255,255,255,0.2);
+  width:max-content;
+  max-width:96vw;
+  justify-content:center;
+}
+body.fs-active.controls-hidden #viewerControls{
+  display:none !important;
+}
+
+/* Toggle HUD Button in Fullscreen */
+#toggleHudBtn{
+  position:fixed;
+  top:10px;
+  right:10px;
+  z-index:35;
+  background:rgba(18, 30, 48, 0.75);
+  border:1px solid rgba(255,255,255,0.25);
+  padding:7px 12px;
+  font-size:12px;
+  border-radius:10px;
+}
+
+/* VR Scale & IPD Buttons Box */
+.scale-box{
+  display:flex;
+  align-items:center;
+  gap:5px;
+  background:#091321;
+  padding:5px 8px;
+  border-radius:10px;
+  border:1px solid var(--line);
+}
+.scale-btn{
+  padding:6px 10px;
+  font-size:14px;
+  font-weight:900;
+  border-radius:8px;
+  background:#2b3b52;
+  min-width:32px;
+}
+.scale-val{
+  font-size:12px;
+  font-weight:bold;
+  min-width:38px;
+  text-align:center;
+  direction:ltr;
+  color:#a9d2ff;
+}
+
+.play-overlay{
+  position:absolute;
+  inset:0;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  background:rgba(0,0,0,.6);
+  z-index:10;
+}
+</style>
+</head>
+<body>
+<main>
+<header>
+  <h1>VR Cloud</h1>
+  <p>مشاركة شاشة الكمبيوتر إلى الآيفون عبر WebRTC</p>
+  <span class="small">v1.2 — معالجة تداخل الصور (IPD) + ضبط مقاس VR</span>
+</header>
+
+<section class="card">
+  <h2>اختر الجهاز</h2>
+  <div class="roles">
+    <button id="desktopBtn">الكمبيوتر (إرسال الشاشة)</button>
+    <button class="secondary" id="phoneBtn">الآيفون (استقبال الشاشة)</button>
+  </div>
+  <p class="muted">افتح الرابط نفسه على الجهازين. أنشئ رمزاً على الكمبيوتر ثم أدخله في Safari على الآيفون.</p>
+</section>
+
+<section class="card hidden" id="desktopPanel">
+  <h2>الكمبيوتر — مشاركة الشاشة</h2>
+  <p class="muted">أنشئ غرفة اتصال واسمح بمشاركة الشاشة. الرمز يبقى صالحاً حوالي 4 ساعات.</p>
+  <div class="actions">
+    <button id="createBtn" class="green">إنشاء رمز اتصال</button>
+    <button id="stopBtn" class="secondary" disabled>إيقاف</button>
+  </div>
+  <div id="roomBox" class="hidden">
+    <div class="small" style="text-align:center">رمز الاتصال</div>
+    <div id="roomCode" class="code">------</div>
+  </div>
+  <video id="localPreview" class="local-preview hidden" autoplay playsinline muted></video>
+  <div class="status" id="desktopStatus">جاهز.</div>
+  <div class="diag" id="desktopDiag"></div>
+</section>
+
+<section class="card hidden" id="phonePanel">
+  <h2>الآيفون — الاتصال بالكمبيوتر</h2>
+  <label for="joinCode">أدخل رمز الاتصال (6 أرقام)</label>
+  <input id="joinCode" inputmode="numeric" maxlength="6" placeholder="000000">
+  <div class="actions" style="margin-top:12px">
+    <button id="joinBtn" class="green">اتصال</button>
+    <button id="reconnectBtn" class="orange">إعادة الاتصال</button>
+    <button id="phoneStopBtn" class="secondary" disabled>قطع الاتصال</button>
+  </div>
+  <div class="status" id="phoneStatus">أدخل الرمز الظاهر على الكمبيوتر.</div>
+  <div class="diag" id="phoneDiag"></div>
+</section>
+
+<section class="card hidden" id="viewerPanel">
+  <h2>العرض</h2>
+  <button id="toggleHudBtn" class="hidden">إخفاء / إظهار الأزرار</button>
+
+  <div class="actions" id="viewerControls">
+    <select id="viewMode">
+      <option value="cinema">وضع السينما (شاشة واحدة)</option>
+      <option value="stereo">وضع VR (عينين)</option>
+    </select>
+
+    <button id="fsCinemaBtn" class="blue">ملء الشاشة (سينما)</button>
+    <button id="fsVrBtn" class="purple">ملء الشاشة (VR)</button>
+
+    <div class="scale-box hidden" id="vrScaleControl">
+      <span class="small">الحجم:</span>
+      <button id="scaleDownBtn" class="scale-btn" title="تصغير">-</button>
+      <span class="scale-val" id="vrScaleText">75%</span>
+      <button id="scaleUpBtn" class="scale-btn" title="تكبير">+</button>
+
+      <span class="small" style="margin-right:4px">التباعد:</span>
+      <button id="ipdInBtn" class="scale-btn" title="تقريب الصورتين">&gt;&lt;</button>
+      <span class="scale-val" id="vrIpdText">0</span>
+      <button id="ipdOutBtn" class="scale-btn" title="إبعاد الصورتين">&lt;&gt;</button>
+
+      <button id="resetScaleBtn" class="secondary" style="padding:5px 8px;font-size:11px">إعادة</button>
+    </div>
+
+    <button id="fsReconnectBtn" class="orange">إعادة اتصال</button>
+    <button id="manualPlayBtn" class="orange hidden">▶ تشغيل</button>
+    <button id="exitFsBtn" class="red hidden">خروج</button>
+  </div>
+
+  <div class="viewer-wrap" id="viewerWrap">
+    <div id="viewer" class="viewer cinema">
+      <video id="remoteVideo" class="single" autoplay playsinline webkit-playsinline></video>
+      <div class="eye left hidden" id="leftEye">
+        <video id="leftVideo" autoplay playsinline webkit-playsinline></video>
+      </div>
+      <div class="eye right hidden" id="rightEye">
+        <video id="rightVideo" autoplay playsinline webkit-playsinline></video>
+      </div>
+    </div>
+
+    <div id="playOverlay" class="play-overlay hidden">
+      <button id="overlayPlayBtn" class="orange">▶ اضغط للتشغيل</button>
+    </div>
+  </div>
+
+  <p class="muted" id="vrNote">في وضع VR: إذا رأيت الصورة مزدوجة أو متكررة داخل النظارة، استخدم أزرار "التباعد" (&gt;&lt; و &lt;&gt;) لدمج الصورتين في صورة واحدة واضحة.</p>
+</section>
+
+<section class="card">
+  <h2>ملاحظات</h2>
+  <p class="muted">
+    - الرمز يبقى صالحاً حوالي 4 ساعات.<br>
+    - عند قفل الشاشة قد ينقطع الاتصال (قيد نظام iOS)؛ زر "إعادة الاتصال" موجود دائماً للرجوع فوراً.<br>
+    - للحصول على أفضل تجربة في وضع VR، اقلب الآيفون بالعرض (Landscape).
+  </p>
+</section>
+<footer>VR Cloud v1.2</footer>
+</main>
+
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-database-compat.js"></script>
+<script>
+(() => {
+  'use strict';
+
+  const cfg = {
+    apiKey: 'AIzaSyBM_fpXxpM2Y1ZG_xHhPXQn9Wdt2eAvx4s',
+    authDomain: 'vr-project-4c3ce.firebaseapp.com',
+    databaseURL: 'https://vr-project-4c3ce-default-rtdb.asia-southeast1.firebasedatabase.app',
+    projectId: 'vr-project-4c3ce',
+    storageBucket: 'vr-project-4c3ce.firebasestorage.app',
+    messagingSenderId: '311942508308',
+    appId: '1:311942508308:web:654a48d7ee67d20cca9c01'
+  };
+
+  const ROOM_TTL_MS = 4 * 60 * 60 * 1000;
+  const $ = id => document.getElementById(id);
+
+  let db, pc, stream, room, code, role;
+  let statsTimer = null;
+  let lastChange = 0;
+  let scale = 1;
+  let videoTrackReceived = false;
+  let currentStream = null;
+  let wakeLock = null;
+  let lastJoinCode = '';
+  let currentVrSize = 75;
+  let currentVrIpd = 0;
+
+  const rtc = {
+    iceServers: [
+      { urls: 'stun:stun.l.google.com:19302' },
+      { urls: 'stun:stun1.l.google.com:19302' }
+    ]
+  };
+
+  function msg(id, t, c = '') {
+    const e = $(id);
+    if (!e) return;
+    e.textContent = t;
+    e.className = 'status ' + c;
+  }
+
+  function setDiag(id, text) {
+    const e = $(id);
+    if (e) e.textContent = text;
+  }
+
+  async function init() {
+    if (!firebase.apps.length) firebase.initializeApp(cfg);
+    await firebase.auth().signInAnonymously();
+    db = firebase.database();
+  }
+
+  function show(r) {
+    role = r;
+    $('desktopPanel').classList.toggle('hidden', r !== 'desktop');
+    $('phonePanel').classList.toggle('hidden', r !== 'phone');
+  }
+
+  function peer() {
+    if (pc) {
+      try { pc.close(); } catch (_) {}
+    }
+    pc = new RTCPeerConnection(rtc);
+
+    pc.onconnectionstatechange = () => {
+      const state = pc.connectionState;
+      const statusId = role === 'desktop' ? 'desktopStatus' : 'phoneStatus';
+      const cls = state === 'connected' ? 'ok' : (state === 'failed' || state === 'disconnected' ? 'err' : '');
+      msg(statusId, 'حالة الاتصال: ' + state, cls);
+
+      if (role === 'phone') {
+        if (state === 'failed' || state === 'disconnected' || state === 'closed') {
+          msg('phoneStatus', 'انقطع الاتصال. اضغط على "إعادة الاتصال" للرجوع فوراً.', 'warn');
+        }
+      }
+      updateDiagnostics();
+    };
+
+    pc.oniceconnectionstatechange = () => {
+      if (pc.iceConnectionState === 'failed') {
+        const statusId = role === 'desktop' ? 'desktopStatus' : 'phoneStatus';
+        msg(statusId, 'تعذر الاتصال المباشر. تأكد أن الجهازين على نفس الشبكة أو اضغط إعادة الاتصال.', 'err');
+      }
+      updateDiagnostics();
+    };
+
+    return pc;
+  }
+
+  function watch(ref, p) {
+    ref.on('child_added', s => {
+      const c = s.val();
+      if (!c) return;
+      const add = () => {
+        if (p.remoteDescription) {
+          p.addIceCandidate(new RTCIceCandidate(c)).catch(() => {});
+        } else {
+          setTimeout(add, 200);
+        }
+      };
+      add();
+    });
+  }
+
+  function updateDiagnostics() {
+    if (!pc) return;
+    const lines = [];
+    lines.push('PC: ' + (pc.connectionState || '-'));
+    lines.push('ICE: ' + (pc.iceConnectionState || '-'));
+
+    if (role === 'phone') {
+      const v = $('remoteVideo');
+      const lv = $('leftVideo');
+      lines.push('Video: ' + (videoTrackReceived ? 'YES' : 'NO'));
+      lines.push('Res: ' + (v.videoWidth || lv.videoWidth || 0) + 'x' + (v.videoHeight || lv.videoHeight || 0));
+      setDiag('phoneDiag', lines.join(' | '));
+    } else {
+      const tracks = stream ? stream.getVideoTracks().length : 0;
+      lines.push('Tracks: ' + tracks);
+      setDiag('desktopDiag', lines.join(' | '));
+    }
+  }
+
+  // ===== Wake Lock =====
+  async function requestWakeLock() {
+    try {
+      if ('wakeLock' in navigator) {
+        wakeLock = await navigator.wakeLock.request('screen');
+      }
+    } catch (_) {}
+  }
+
+  async function releaseWakeLock() {
+    try {
+      if (wakeLock) {
+        await wakeLock.release();
+        wakeLock = null;
+      }
+    } catch (_) {}
+  }
+
+  document.addEventListener('visibilitychange', async () => {
+    if (document.visibilityState === 'visible' && role === 'phone' && pc && pc.connectionState === 'connected') {
+      await requestWakeLock();
+    }
+  });
+
+  // ===== Stream & View Mode =====
+  function applyStreamToVideos(mediaStream) {
+    currentStream = mediaStream;
+    const mode = $('viewMode').value;
+
+    const single = $('remoteVideo');
+    const left = $('leftVideo');
+    const right = $('rightVideo');
+
+    if (mode === 'stereo') {
+      single.srcObject = null;
+      left.srcObject = mediaStream;
+      right.srcObject = mediaStream;
+      tryPlayVideo(left);
+      tryPlayVideo(right);
+    } else {
+      left.srcObject = null;
+      right.srcObject = null;
+      single.srcObject = mediaStream;
+      tryPlayVideo(single);
+    }
+  }
+
+  function tryPlayVideo(videoEl) {
+    if (!videoEl || !videoEl.srcObject) return;
+    const p = videoEl.play();
+    if (p !== undefined) {
+      p.then(() => {
+        hidePlayButtons();
+        updateDiagnostics();
+      }).catch(() => {
+        showPlayButtons();
+        updateDiagnostics();
+      });
+    }
+  }
+
+  function showPlayButtons() {
+    $('manualPlayBtn').classList.remove('hidden');
+    $('playOverlay').classList.remove('hidden');
+    msg('phoneStatus', 'وصل الفيديو لكن المتصفح منع التشغيل التلقائي. اضغط تشغيل.', 'warn');
+  }
+
+  function hidePlayButtons() {
+    $('manualPlayBtn').classList.add('hidden');
+    $('playOverlay').classList.add('hidden');
+  }
+
+  function setViewMode(mode) {
+    const viewer = $('viewer');
+    const single = $('remoteVideo');
+    const leftEye = $('leftEye');
+    const rightEye = $('rightEye');
+    const scaleCtrl = $('vrScaleControl');
+
+    if (mode === 'stereo') {
+      viewer.classList.remove('cinema');
+      viewer.classList.add('stereo');
+      single.classList.add('hidden');
+      leftEye.classList.remove('hidden');
+      rightEye.classList.remove('hidden');
+      scaleCtrl.classList.remove('hidden');
+    } else {
+      viewer.classList.remove('stereo');
+      viewer.classList.add('cinema');
+      single.classList.remove('hidden');
+      leftEye.classList.add('hidden');
+      rightEye.classList.add('hidden');
+      scaleCtrl.classList.add('hidden');
+    }
+
+    if (currentStream) {
+      applyStreamToVideos(currentStream);
+    }
+  }
+
+  // ===== VR Size & IPD Controls =====
+  function updateVrScale(val) {
+    currentVrSize = Math.max(35, Math.min(100, Number(val)));
+    $('vrScaleText').textContent = currentVrSize + '%';
+    $('viewer').style.setProperty('--vr-size', currentVrSize + '%');
+  }
+
+  function updateVrIpd(val) {
+    currentVrIpd = Math.max(0, Math.min(120, Number(val)));
+    $('vrIpdText').textContent = currentVrIpd;
+    $('viewer').style.setProperty('--vr-ipd', currentVrIpd + 'px');
+  }
+
+  // ===== Fullscreen Controls (Cinema & VR) =====
+  function enterFullscreenMode(targetMode) {
+    $('viewMode').value = targetMode;
+    setViewMode(targetMode);
+
+    document.body.classList.add('fs-active');
+    document.body.classList.remove('controls-hidden');
+    $('exitFsBtn').classList.remove('hidden');
+    $('toggleHudBtn').classList.remove('hidden');
+    $('fsCinemaBtn').classList.add('hidden');
+    $('fsVrBtn').classList.add('hidden');
+    requestWakeLock();
+
+    const wrap = $('viewerWrap');
+    if (wrap.requestFullscreen) {
+      wrap.requestFullscreen().catch(() => {});
+    } else if (wrap.webkitRequestFullscreen) {
+      wrap.webkitRequestFullscreen();
+    }
+  }
+
+  function exitFullscreenMode() {
+    document.body.classList.remove('fs-active');
+    document.body.classList.remove('controls-hidden');
+    $('exitFsBtn').classList.add('hidden');
+    $('toggleHudBtn').classList.add('hidden');
+    $('fsCinemaBtn').classList.remove('hidden');
+    $('fsVrBtn').classList.remove('hidden');
+
+    if (document.fullscreenElement || document.webkitFullscreenElement) {
+      if (document.exitFullscreen) document.exitFullscreen().catch(() => {});
+      else if (document.webkitExitFullscreen) document.webkitExitFullscreen();
+    }
+  }
+
+  // ===== Desktop =====
+  async function create() {
+    $('createBtn').disabled = true;
+    try {
+      await init();
+
+      stream = await navigator.mediaDevices.getDisplayMedia({
+        video: {
+          width: { ideal: 1920 },
+          height: { ideal: 1080 },
+          frameRate: { ideal: 30, max: 30 }
+        },
+        audio: false
+      });
+
+      const local = $('localPreview');
+      local.srcObject = stream;
+      local.classList.remove('hidden');
+      local.play().catch(() => {});
+
+      stream.getVideoTracks()[0].addEventListener('ended', () => {
+        msg('desktopStatus', 'تم إيقاف مشاركة الشاشة من النظام.', 'warn');
+        stop();
+      });
+
+      let ok = false;
+      for (let i = 0; i < 10 && !ok; i++) {
+        const n = String(Math.floor(100000 + Math.random() * 900000));
+        const r = db.ref('rooms/' + n);
+        const x = await r.transaction(v =>
+          v === null
+            ? {
+                createdAt: firebase.database.ServerValue.TIMESTAMP,
+                expiresAt: Date.now() + ROOM_TTL_MS,
+                status: 'waiting'
+              }
+            : undefined
+        );
+        if (x.committed) {
+          code = n;
+          room = r;
+          ok = true;
+        }
+      }
+      if (!ok) throw new Error('تعذر إنشاء رمز. حاول مرة أخرى');
+
+      $('roomCode').textContent = code;
+      $('roomBox').classList.remove('hidden');
+
+      peer();
+      const track = stream.getVideoTracks()[0];
+      pc.addTrack(track, stream);
+
+      pc.onicecandidate = e => {
+        if (e.candidate) room.child('senderCandidates').push(e.candidate.toJSON());
+      };
+
+      const offer = await pc.createOffer();
+      await pc.setLocalDescription(offer);
+      await room.child('offer').set({ type: offer.type, sdp: offer.sdp });
+
+      watch(room.child('receiverCandidates'), pc);
+
+      room.child('answer').on('value', async s => {
+        const a = s.val();
+        if (a && !pc.currentRemoteDescription) {
+          try {
+            await pc.setRemoteDescription(new RTCSessionDescription(a));
+            msg('desktopStatus', 'استلمنا رد الآيفون، جارٍ الاتصال…', 'ok');
+          } catch (e) {
+            msg('desktopStatus', 'تعذر قبول الرد: ' + e.message, 'err');
+          }
+        }
+      });
+
+      $('stopBtn').disabled = false;
+      msg('desktopStatus', 'الرمز صالح حوالي 4 ساعات. أدخل الرمز في الآيفون واترك الصفحة مفتوحة.', 'ok');
+      adaptive();
+      updateDiagnostics();
+
+    } catch (e) {
+      msg('desktopStatus', e.message || 'حدث خطأ', 'err');
+      $('createBtn').disabled = false;
+      stop();
+    }
+  }
+
+  // ===== Phone Join / Reconnect =====
+  async function join(isReconnect = false) {
+    const inputVal = $('joinCode').value.replace(/\D/g, '');
+    const n = (isReconnect && lastJoinCode) ? lastJoinCode : inputVal;
+
+    if (!/^\d{6}$/.test(n)) {
+      msg('phoneStatus', 'أدخل 6 أرقام صحيحة.', 'err');
+      return;
+    }
+
+    lastJoinCode = n;
+    $('joinCode').value = n;
+
+    $('joinBtn').disabled = true;
+    $('reconnectBtn').disabled = true;
+    $('fsReconnectBtn').disabled = true;
+    videoTrackReceived = false;
+    currentStream = null;
+
+    if (pc) {
+      try { pc.close(); } catch (_) {}
+      pc = null;
+    }
+
+    try {
+      await init();
+      code = n;
+      room = db.ref('rooms/' + n);
+
+      const s = await room.once('value');
+      const d = s.val();
+      if (!d || !d.offer || d.expiresAt < Date.now()) {
+        throw new Error('الرمز غير موجود أو انتهت صلاحيته. أنشئ رمزاً جديداً من الكمبيوتر.');
+      }
+
+      peer();
+
+      ['remoteVideo', 'leftVideo', 'rightVideo'].forEach(id => {
+        const v = $(id);
+        if (v) v.srcObject = null;
+      });
+      hidePlayButtons();
+
+      pc.ontrack = (e) => {
+        videoTrackReceived = true;
+        const inboundStream = (e.streams && e.streams[0])
+          ? e.streams[0]
+          : new MediaStream([e.track]);
+
+        $('viewerPanel').classList.remove('hidden');
+        applyStreamToVideos(inboundStream);
+
+        const videos = [$('remoteVideo'), $('leftVideo'), $('rightVideo')];
+        videos.forEach(v => {
+          if (!v) return;
+          v.onloadedmetadata = () => {
+            updateDiagnostics();
+            tryPlayVideo(v);
+          };
+          v.onplaying = () => {
+            msg('phoneStatus', 'الفيديو يعمل الآن.', 'ok');
+            hidePlayButtons();
+            updateDiagnostics();
+          };
+        });
+
+        requestWakeLock();
+        updateDiagnostics();
+      };
+
+      pc.onicecandidate = e => {
+        if (e.candidate) room.child('receiverCandidates').push(e.candidate.toJSON());
+      };
+
+      watch(room.child('senderCandidates'), pc);
+
+      await pc.setRemoteDescription(new RTCSessionDescription(d.offer));
+      const answer = await pc.createAnswer();
+      await pc.setLocalDescription(answer);
+      await room.child('answer').set({ type: answer.type, sdp: answer.sdp });
+
+      $('phoneStopBtn').disabled = false;
+      $('reconnectBtn').disabled = false;
+      $('fsReconnectBtn').disabled = false;
+      msg('phoneStatus', isReconnect ? 'جارٍ إعادة الاتصال…' : 'تم إرسال الرد، جارٍ الاتصال…', 'ok');
+      updateDiagnostics();
+
+      const diagInterval = setInterval(() => {
+        if (!pc || pc.connectionState === 'closed') {
+          clearInterval(diagInterval);
+          return;
+        }
+        updateDiagnostics();
+      }, 2000);
+
+    } catch (e) {
+      msg('phoneStatus', e.message || 'تعذر الاتصال', 'err');
+      $('joinBtn').disabled = false;
+      $('reconnectBtn').disabled = false;
+      $('fsReconnectBtn').disabled = false;
+    }
+  }
+
+  function manualPlay() {
+    const mode = $('viewMode').value;
+    if (mode === 'stereo') {
+      tryPlayVideo($('leftVideo'));
+      tryPlayVideo($('rightVideo'));
+    } else {
+      tryPlayVideo($('remoteVideo'));
+    }
+  }
+
+  // ===== Adaptive =====
+  function adaptive() {
+    if (statsTimer) clearInterval(statsTimer);
+    statsTimer = setInterval(async () => {
+      if (!pc || pc.connectionState !== 'connected' || Date.now() - lastChange < 12000) return;
+      try {
+        const st = await pc.getStats();
+        let loss = 0;
+        st.forEach(x => {
+          if (x.type === 'remote-inbound-rtp' && x.kind === 'video') {
+            loss = x.fractionLost || 0;
+          }
+        });
+        const snd = pc.getSenders().find(x => x.track && x.track.kind === 'video');
+        if (!snd) return;
+        const p = snd.getParameters();
+        if (!p.encodings || !p.encodings.length) return;
+
+        if (loss > 0.08 && scale === 1) {
+          p.encodings[0].maxBitrate = 900000;
+          p.encodings[0].scaleResolutionDownBy = 2;
+          await snd.setParameters(p);
+          scale = 2;
+          lastChange = Date.now();
+          msg('desktopStatus', 'الشبكة مزدحمة؛ خفضنا الجودة.', 'warn');
+        } else if (loss < 0.02 && scale > 1) {
+          p.encodings[0].maxBitrate = 5000000;
+          p.encodings[0].scaleResolutionDownBy = 1;
+          await snd.setParameters(p);
+          scale = 1;
+          lastChange = Date.now();
+          msg('desktopStatus', 'الاتصال مستقر؛ رفعنا الجودة.', 'ok');
+        }
+      } catch (e) {}
+    }, 5000);
+  }
+
+  // ===== Stop =====
+  function stop() {
+    if (statsTimer) {
+      clearInterval(statsTimer);
+      statsTimer = null;
+    }
+    if (pc) {
+      try { pc.close(); } catch (_) {}
+      pc = null;
+    }
+    if (stream) {
+      stream.getTracks().forEach(t => t.stop());
+      stream = null;
+    }
+    if (room && role === 'desktop') {
+      room.remove().catch(() => {});
+    }
+
+    currentStream = null;
+    videoTrackReceived = false;
+    releaseWakeLock();
+
+    ['remoteVideo', 'leftVideo', 'rightVideo', 'localPreview'].forEach(id => {
+      const v = $(id);
+      if (v) v.srcObject = null;
+    });
+
+    $('stopBtn').disabled = true;
+    $('phoneStopBtn').disabled = true;
+    $('createBtn').disabled = false;
+    $('joinBtn').disabled = false;
+    $('reconnectBtn').disabled = false;
+    $('viewerPanel').classList.add('hidden');
+    $('roomBox').classList.add('hidden');
+    $('localPreview').classList.add('hidden');
+    hidePlayButtons();
+    exitFullscreenMode();
+
+    setDiag('desktopDiag', '');
+    setDiag('phoneDiag', '');
+    msg(role === 'desktop' ? 'desktopStatus' : 'phoneStatus', 'تم إيقاف الاتصال.');
+  }
+
+  // ===== Events =====
+  $('desktopBtn').onclick = () => show('desktop');
+  $('phoneBtn').onclick = () => show('phone');
+  $('createBtn').onclick = create;
+  $('joinBtn').onclick = () => join(false);
+  $('reconnectBtn').onclick = () => join(true);
+  $('fsReconnectBtn').onclick = () => join(true);
+  $('stopBtn').onclick = stop;
+  $('phoneStopBtn').onclick = stop;
+  $('manualPlayBtn').onclick = manualPlay;
+  $('overlayPlayBtn').onclick = manualPlay;
+
+  $('fsCinemaBtn').onclick = () => enterFullscreenMode('cinema');
+  $('fsVrBtn').onclick = () => enterFullscreenMode('stereo');
+  $('exitFsBtn').onclick = exitFullscreenMode;
+
+  $('toggleHudBtn').onclick = () => {
+    document.body.classList.toggle('controls-hidden');
+  };
+
+  $('scaleDownBtn').onclick = () => updateVrScale(currentVrSize - 5);
+  $('scaleUpBtn').onclick = () => updateVrScale(currentVrSize + 5);
+
+  $('ipdInBtn').onclick = () => updateVrIpd(currentVrIpd + 10);
+  $('ipdOutBtn').onclick = () => updateVrIpd(currentVrIpd - 10);
+
+  $('resetScaleBtn').onclick = () => {
+    updateVrScale(75);
+    updateVrIpd(0);
+  };
+
+  $('joinCode').oninput = e => {
+    e.target.value = e.target.value.replace(/\D/g, '').slice(0, 6);
+  };
+
+  $('viewMode').onchange = e => {
+    setViewMode(e.target.value);
+  };
+
+  setViewMode('cinema');
+  updateVrScale(75);
+  updateVrIpd(0);
+})();
+</script>
+</body>
+</html>
