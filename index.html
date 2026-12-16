@@ -745,7 +745,7 @@ body.fs-active.controls-hidden #viewerControls{
     return false;
   }
 
-  async function togglePip() {
+  function togglePip() {
     const video = getPipVideo();
     if (!video || !video.srcObject) {
       msg('phoneStatus', 'لا يوجد فيديو حالياً لفتح نافذة PiP.', 'warn');
@@ -757,37 +757,52 @@ body.fs-active.controls-hidden #viewerControls{
       return;
     }
 
-    try {
-      if (isInPip(video)) {
-        if (document.exitPictureInPicture) {
-          await document.exitPictureInPicture();
-        } else if (typeof video.webkitSetPresentationMode === 'function') {
-          video.webkitSetPresentationMode('inline');
-        }
-        $('pipBtn').textContent = 'نافذة عائمة PiP';
-        msg('phoneStatus', 'تم إغلاق النافذة العائمة.', 'ok');
-      } else {
-        // Critical for Safari: ensure the video is actually playing before requesting PiP
-        // (user gesture is already present because this is called from button click)
-        try {
-          await video.play();
-        } catch (_) {
-          // If play fails we still attempt PiP; some Safari versions allow it
-        }
+    // PiP must be requested directly inside the button click. Do not await
+    // play() or a timer first, otherwise Safari may lose user activation.
+    if (!isInPip(video)) {
+      if (video.paused || video.ended || video.readyState < 2) {
+        msg('phoneStatus', 'شغّل الفيديو أولاً وانتظر ظهور الصورة، ثم اضغط PiP.', 'warn');
+        return;
+      }
 
-        // Small delay helps some Safari builds that need the play promise to settle
-        await new Promise(r => setTimeout(r, 50));
-
+      try {
         if (typeof video.requestPictureInPicture === 'function') {
-          await video.requestPictureInPicture();
+          const request = video.requestPictureInPicture();
+          request.then(() => {
+            updatePipButtonState();
+            msg('phoneStatus', 'تم فتح النافذة العائمة. يمكنك تصغير Safari.', 'ok');
+          }).catch(e => {
+            msg('phoneStatus', 'تعذر فتح PiP: ' + (e.message || e), 'err');
+            updatePipButtonState();
+          });
         } else if (typeof video.webkitSetPresentationMode === 'function') {
+          // WebKit's iOS API must also be called synchronously in the click.
           video.webkitSetPresentationMode('picture-in-picture');
+          updatePipButtonState();
+          msg('phoneStatus', 'تم طلب فتح النافذة العائمة.', 'ok');
         }
-        $('pipBtn').textContent = 'إغلاق PiP';
-        msg('phoneStatus', 'تم فتح النافذة العائمة. يمكنك تصغير Safari.', 'ok');
+      } catch (e) {
+        msg('phoneStatus', 'تعذر فتح PiP: ' + (e.message || e), 'err');
+      }
+      return;
+    }
+
+    try {
+      if (document.pictureInPictureElement === video &&
+          typeof document.exitPictureInPicture === 'function') {
+        document.exitPictureInPicture().then(() => {
+          updatePipButtonState();
+          msg('phoneStatus', 'تم إغلاق النافذة العائمة.', 'ok');
+        }).catch(e => {
+          msg('phoneStatus', 'تعذر إغلاق PiP: ' + (e.message || e), 'err');
+        });
+      } else if (typeof video.webkitSetPresentationMode === 'function') {
+        video.webkitSetPresentationMode('inline');
+        updatePipButtonState();
+        msg('phoneStatus', 'تم إغلاق النافذة العائمة.', 'ok');
       }
     } catch (e) {
-      msg('phoneStatus', 'تعذر فتح PiP: ' + (e.message || e), 'err');
+      msg('phoneStatus', 'تعذر إغلاق PiP: ' + (e.message || e), 'err');
     }
   }
 
@@ -1215,12 +1230,12 @@ body.fs-active.controls-hidden #viewerControls{
     applyVrRotation();
   });
 
-  // PiP enter / leave events (standard + Safari)
-  document.addEventListener('enterpictureinpicture', updatePipButtonState);
-  document.addEventListener('leavepictureinpicture', updatePipButtonState);
+  // PiP events are dispatched on the video element, not on document.
   ['remoteVideo', 'leftVideo', 'rightVideo'].forEach(id => {
     const v = $(id);
     if (!v) return;
+    v.addEventListener('enterpictureinpicture', updatePipButtonState);
+    v.addEventListener('leavepictureinpicture', updatePipButtonState);
     v.addEventListener('webkitpresentationmodechanged', updatePipButtonState);
   });
 
