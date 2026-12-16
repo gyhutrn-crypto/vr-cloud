@@ -44,21 +44,6 @@ select{padding:9px 10px;border-radius:10px;background:#091321;color:#fff;border:
 .viewer-wrap{position:relative;background:#000;border-radius:12px;overflow:hidden;margin-top:10px}
 .viewer{width:100%;background:#000}
 
- /* Rotate only the received video, without changing the phone/site orientation */
- .viewer-wrap.video-rotated{height:min(70vh,600px)}
- .viewer-wrap.video-rotated .viewer{height:100%}
- .viewer-wrap.video-rotated .viewer.cinema video.single,
- .viewer-wrap.video-rotated .viewer.stereo .eye video{
-   position:absolute;
-   top:50%;
-   left:50%;
-   max-width:none;
-   max-height:none;
-   object-fit:contain;
-   transform:translate(-50%,-50%) rotate(90deg);
-   transform-origin:center center;
- }
-
 .viewer.cinema video.single{
   width:100%;
   max-height:55vh;
@@ -104,8 +89,25 @@ select{padding:9px 10px;border-radius:10px;background:#091321;color:#fff;border:
   object-fit:contain;
   display:block;
   background:#000;
-  transition:width 0.1s ease-out, height 0.1s ease-out;
+  transition:width 0.1s ease-out, height 0.1s ease-out, transform 0.15s ease-out;
+  transform-origin:center center;
 }
+
+/* VR rotation classes – apply only to stereo eye videos */
+.viewer.stereo .eye video.rot-0{
+  transform:rotate(0deg);
+}
+.viewer.stereo .eye video.rot-90{
+  transform:rotate(90deg);
+}
+.viewer.stereo .eye video.rot-180{
+  transform:rotate(180deg);
+}
+.viewer.stereo .eye video.rot-270{
+  transform:rotate(270deg);
+}
+
+/* When rotated 90 or 270, swap logical width/height via JS for proper contain without stretch */
 
 /* ===== Fullscreen Modes (Cinema & VR) ===== */
 body.fs-active{
@@ -196,6 +198,7 @@ body.fs-active.controls-hidden #viewerControls{
   padding:5px 8px;
   border-radius:10px;
   border:1px solid var(--line);
+  flex-wrap:wrap;
 }
 .scale-btn{
   padding:6px 10px;
@@ -214,6 +217,22 @@ body.fs-active.controls-hidden #viewerControls{
   color:#a9d2ff;
 }
 
+/* VR Rotate control – only visible in stereo */
+.vr-rotate-box{
+  display:flex;
+  align-items:center;
+  gap:4px;
+  background:#091321;
+  padding:5px 8px;
+  border-radius:10px;
+  border:1px solid var(--line);
+}
+.vr-rotate-box select{
+  padding:5px 8px;
+  font-size:13px;
+  min-width:70px;
+}
+
 .play-overlay{
   position:absolute;
   inset:0;
@@ -230,7 +249,7 @@ body.fs-active.controls-hidden #viewerControls{
 <header>
   <h1>VR Cloud</h1>
   <p>مشاركة شاشة الكمبيوتر إلى الآيفون عبر WebRTC</p>
-  <span class="small">v1.3 — PiP + إصلاح التدوير + IPD + ضبط مقاس VR</span>
+  <span class="small">v1.3 — PiP + تدوير VR (0/90/180/270) + IPD + ضبط مقاس VR</span>
 </header>
 
 <section class="card">
@@ -283,7 +302,6 @@ body.fs-active.controls-hidden #viewerControls{
 
     <button id="fsCinemaBtn" class="blue">ملء الشاشة (سينما)</button>
     <button id="fsVrBtn" class="purple">ملء الشاشة (VR)</button>
-    <button id="rotateVideoBtn" class="secondary" type="button" aria-pressed="false">↻ تدوير الفيديو</button>
     <button id="pipBtn" class="secondary" type="button">نافذة عائمة PiP</button>
 
     <div class="scale-box hidden" id="vrScaleControl">
@@ -298,6 +316,17 @@ body.fs-active.controls-hidden #viewerControls{
       <button id="ipdOutBtn" class="scale-btn" title="إبعاد الصورتين">&lt;&gt;</button>
 
       <button id="resetScaleBtn" class="secondary" style="padding:5px 8px;font-size:11px">إعادة</button>
+    </div>
+
+    <!-- VR Rotation control (only for stereo) -->
+    <div class="vr-rotate-box hidden" id="vrRotateControl">
+      <span class="small">تدوير VR:</span>
+      <select id="vrRotateSelect" title="تدوير صورة VR">
+        <option value="0">0°</option>
+        <option value="90">90°</option>
+        <option value="180">180°</option>
+        <option value="270">270°</option>
+      </select>
     </div>
 
     <button id="fsReconnectBtn" class="orange">إعادة اتصال</button>
@@ -322,6 +351,7 @@ body.fs-active.controls-hidden #viewerControls{
   </div>
 
   <p class="muted" id="vrNote">في وضع VR: إذا رأيت الصورة مزدوجة أو متكررة داخل النظارة، استخدم أزرار "التباعد" (&gt;&lt; و &lt;&gt;) لدمج الصورتين في صورة واحدة واضحة.<br>
+  استخدم قائمة <strong>تدوير VR</strong> لتدوير الصورة (0° / 90° / 180° / 270°) حسب اتجاه النظارة.<br>
   زر <strong>نافذة عائمة PiP</strong> يفتح الفيديو فوق التطبيقات الأخرى (Safari / iOS).</p>
 </section>
 
@@ -331,7 +361,8 @@ body.fs-active.controls-hidden #viewerControls{
     - الرمز يبقى صالحاً حوالي 4 ساعات.<br>
     - عند قفل الشاشة قد ينقطع الاتصال (قيد نظام iOS)؛ زر "إعادة الاتصال" موجود دائماً للرجوع فوراً.<br>
     - للحصول على أفضل تجربة في وضع VR، اقلب الآيفون بالعرض (Landscape).<br>
-    - نافذة PiP تعمل بشكل أفضل في وضع السينما (شاشة واحدة).
+    - نافذة PiP تعمل بشكل أفضل في وضع السينما (شاشة واحدة).<br>
+    - الاتصال يعتمد على STUN فقط. بعض الشبكات المقيدة (مثل بعض شبكات الجوال أو الجدران النارية) قد لا تسمح بالاتصال المباشر بدون خادم TURN.
   </p>
 </section>
 <footer>VR Cloud v1.3</footer>
@@ -359,6 +390,7 @@ body.fs-active.controls-hidden #viewerControls{
 
   let db, pc, stream, room, code, role;
   let statsTimer = null;
+  let diagTimer = null;
   let lastChange = 0;
   let scale = 1;
   let videoTrackReceived = false;
@@ -367,7 +399,10 @@ body.fs-active.controls-hidden #viewerControls{
   let lastJoinCode = '';
   let currentVrSize = 75;
   let currentVrIpd = 0;
-  let videoRotated = false; // إصلاح: تعريف متغير التدوير
+  let vrRotation = 0; // 0 | 90 | 180 | 270
+
+  // Track active Firebase listeners so we can remove them cleanly
+  let activeListeners = [];
 
   const rtc = {
     iceServers: [
@@ -400,13 +435,39 @@ body.fs-active.controls-hidden #viewerControls{
     $('phonePanel').classList.toggle('hidden', r !== 'phone');
   }
 
+  // ===== Cleanup helpers =====
+  function clearAllListeners() {
+    activeListeners.forEach(({ ref, event, callback }) => {
+      try { ref.off(event, callback); } catch (_) {}
+    });
+    activeListeners = [];
+  }
+
+  function addListener(ref, event, callback) {
+    ref.on(event, callback);
+    activeListeners.push({ ref, event, callback });
+  }
+
+  function clearTimers() {
+    if (statsTimer) {
+      clearInterval(statsTimer);
+      statsTimer = null;
+    }
+    if (diagTimer) {
+      clearInterval(diagTimer);
+      diagTimer = null;
+    }
+  }
+
   function peer() {
     if (pc) {
       try { pc.close(); } catch (_) {}
+      pc = null;
     }
     pc = new RTCPeerConnection(rtc);
 
     pc.onconnectionstatechange = () => {
+      if (!pc) return;
       const state = pc.connectionState;
       const statusId = role === 'desktop' ? 'desktopStatus' : 'phoneStatus';
       const cls = state === 'connected' ? 'ok' : (state === 'failed' || state === 'disconnected' ? 'err' : '');
@@ -421,29 +482,36 @@ body.fs-active.controls-hidden #viewerControls{
     };
 
     pc.oniceconnectionstatechange = () => {
+      if (!pc) return;
       if (pc.iceConnectionState === 'failed') {
         const statusId = role === 'desktop' ? 'desktopStatus' : 'phoneStatus';
-        msg(statusId, 'تعذر الاتصال المباشر. تأكد أن الجهازين على نفس الشبكة أو اضغط إعادة الاتصال.', 'err');
+        msg(statusId, 'تعذر الاتصال المباشر (STUN فقط). بعض الشبكات تحتاج TURN. جرب إعادة الاتصال أو شبكة أخرى.', 'err');
       }
       updateDiagnostics();
     };
 
+    // Better ICE candidate handling: ignore null candidates after close
+    pc.onicecandidate = null; // will be set per role
+
     return pc;
   }
 
-  function watch(ref, p) {
-    ref.on('child_added', s => {
+  function watchCandidates(ref, p) {
+    const callback = s => {
+      if (!p || p.connectionState === 'closed' || p.signalingState === 'closed') return;
       const c = s.val();
       if (!c) return;
       const add = () => {
+        if (!p || p.connectionState === 'closed') return;
         if (p.remoteDescription) {
           p.addIceCandidate(new RTCIceCandidate(c)).catch(() => {});
         } else {
-          setTimeout(add, 200);
+          setTimeout(add, 150);
         }
       };
       add();
-    });
+    };
+    addListener(ref, 'child_added', callback);
   }
 
   function updateDiagnostics() {
@@ -457,6 +525,7 @@ body.fs-active.controls-hidden #viewerControls{
       const lv = $('leftVideo');
       lines.push('Video: ' + (videoTrackReceived ? 'YES' : 'NO'));
       lines.push('Res: ' + (v.videoWidth || lv.videoWidth || 0) + 'x' + (v.videoHeight || lv.videoHeight || 0));
+      lines.push('Rot: ' + vrRotation + '°');
       setDiag('phoneDiag', lines.join(' | '));
     } else {
       const tracks = stream ? stream.getVideoTracks().length : 0;
@@ -510,13 +579,14 @@ body.fs-active.controls-hidden #viewerControls{
       single.srcObject = mediaStream;
       tryPlayVideo(single);
     }
+    applyVrRotation();
   }
 
   function tryPlayVideo(videoEl) {
-    if (!videoEl || !videoEl.srcObject) return;
+    if (!videoEl || !videoEl.srcObject) return Promise.resolve();
     const p = videoEl.play();
     if (p !== undefined) {
-      p.then(() => {
+      return p.then(() => {
         hidePlayButtons();
         updateDiagnostics();
       }).catch(() => {
@@ -524,6 +594,7 @@ body.fs-active.controls-hidden #viewerControls{
         updateDiagnostics();
       });
     }
+    return Promise.resolve();
   }
 
   function showPlayButtons() {
@@ -543,6 +614,7 @@ body.fs-active.controls-hidden #viewerControls{
     const leftEye = $('leftEye');
     const rightEye = $('rightEye');
     const scaleCtrl = $('vrScaleControl');
+    const rotateCtrl = $('vrRotateControl');
 
     if (mode === 'stereo') {
       viewer.classList.remove('cinema');
@@ -551,6 +623,7 @@ body.fs-active.controls-hidden #viewerControls{
       leftEye.classList.remove('hidden');
       rightEye.classList.remove('hidden');
       scaleCtrl.classList.remove('hidden');
+      rotateCtrl.classList.remove('hidden');
     } else {
       viewer.classList.remove('stereo');
       viewer.classList.add('cinema');
@@ -558,61 +631,92 @@ body.fs-active.controls-hidden #viewerControls{
       leftEye.classList.add('hidden');
       rightEye.classList.add('hidden');
       scaleCtrl.classList.add('hidden');
+      rotateCtrl.classList.add('hidden');
     }
 
     if (currentStream) {
       applyStreamToVideos(currentStream);
+    } else {
+      applyVrRotation();
     }
-    updateVideoRotation();
   }
 
-  // ===== Video-only rotation (phone viewer only) =====
-  function updateVideoRotation() {
-    const wrap = $('viewerWrap');
+  // ===== VR Rotation (stereo only) =====
+  function applyVrRotation() {
     const mode = $('viewMode').value;
-    const activeVideos = mode === 'stereo'
-      ? [$('leftVideo'), $('rightVideo')]
-      : [$('remoteVideo')];
+    const left = $('leftVideo');
+    const right = $('rightVideo');
+    const single = $('remoteVideo');
 
-    wrap.classList.toggle('video-rotated', videoRotated);
-    $('rotateVideoBtn').setAttribute('aria-pressed', videoRotated ? 'true' : 'false');
-    $('rotateVideoBtn').textContent = videoRotated ? '↺ إرجاع الفيديو' : '↻ تدوير الفيديو';
-
-    ['remoteVideo', 'leftVideo', 'rightVideo'].forEach(id => {
-      const v = $(id);
+    // Clear any previous rotation classes and inline styles from all videos
+    [left, right, single].forEach(v => {
       if (!v) return;
-      ['width','height','maxWidth','maxHeight','position','top','left','transform','objectFit'].forEach(k => {
-        v.style[k] = '';
-      });
+      v.classList.remove('rot-0', 'rot-90', 'rot-180', 'rot-270');
+      v.style.width = '';
+      v.style.height = '';
+      v.style.maxWidth = '';
+      v.style.maxHeight = '';
+      v.style.position = '';
+      v.style.top = '';
+      v.style.left = '';
+      v.style.transform = '';
+      v.style.objectFit = '';
     });
 
-    if (!videoRotated) return;
+    // Only apply rotation in stereo mode
+    if (mode !== 'stereo') {
+      $('vrRotateSelect').value = String(vrRotation);
+      return;
+    }
 
-    requestAnimationFrame(() => {
-      activeVideos.forEach(v => {
-        if (!v || v.classList.contains('hidden')) return;
-        const area = v.parentElement;
-        const w = area.clientWidth;
-        const h = area.clientHeight;
-        if (!w || !h) return;
-        v.style.width = h + 'px';
-        v.style.height = w + 'px';
-        v.style.maxWidth = 'none';
-        v.style.maxHeight = 'none';
-        v.style.position = 'absolute';
-        v.style.top = '50%';
-        v.style.left = '50%';
-        v.style.transform = 'translate(-50%,-50%) rotate(90deg)';
-        v.style.objectFit = 'contain';
-      });
+    const rotClass = 'rot-' + vrRotation;
+    [left, right].forEach(v => {
+      if (!v) return;
+      v.classList.add(rotClass);
     });
+
+    // For 90° and 270° we need to adjust sizing so the video fits without stretch/crop
+    // after rotation (CSS rotate does not change layout box).
+    if (vrRotation === 90 || vrRotation === 270) {
+      requestAnimationFrame(() => {
+        [left, right].forEach(v => {
+          if (!v || !v.parentElement) return;
+          const area = v.parentElement;
+          const aw = area.clientWidth;
+          const ah = area.clientHeight;
+          if (!aw || !ah) return;
+
+          // After 90/270 the visual width becomes the old height.
+          // Keep object-fit contain and center via transform-origin.
+          // We set the video element size so that after rotation it fills the eye area properly.
+          const sizePct = currentVrSize / 100;
+          // Use the smaller dimension as base to avoid overflow
+          const base = Math.min(aw, ah) * sizePct;
+          v.style.width = base + 'px';
+          v.style.height = base + 'px';
+          v.style.maxWidth = 'none';
+          v.style.maxHeight = 'none';
+          v.style.objectFit = 'contain';
+        });
+      });
+    }
+
+    $('vrRotateSelect').value = String(vrRotation);
+    updateDiagnostics();
+  }
+
+  function setVrRotation(deg) {
+    const allowed = [0, 90, 180, 270];
+    const d = Number(deg);
+    vrRotation = allowed.includes(d) ? d : 0;
+    applyVrRotation();
   }
 
   // ===== Picture-in-Picture (PiP) for iPhone / Safari =====
   function getPipVideo() {
     const mode = $('viewMode').value;
     if (mode === 'stereo') {
-      // في وضع VR نفضّل فيديو واحد (اليسار) لـ PiP
+      // Prefer left eye video for PiP in VR mode
       return $('leftVideo') || $('remoteVideo');
     }
     return $('remoteVideo');
@@ -623,7 +727,7 @@ body.fs-active.controls-hidden #viewerControls{
     if (document.pictureInPictureEnabled && typeof video.requestPictureInPicture === 'function') {
       return true;
     }
-    // Safari iOS legacy
+    // Safari iOS / older WebKit
     if (typeof video.webkitSupportsPresentationMode === 'function' &&
         video.webkitSupportsPresentationMode('picture-in-picture')) {
       return true;
@@ -663,8 +767,17 @@ body.fs-active.controls-hidden #viewerControls{
         $('pipBtn').textContent = 'نافذة عائمة PiP';
         msg('phoneStatus', 'تم إغلاق النافذة العائمة.', 'ok');
       } else {
-        // تأكد أن الفيديو يعمل قبل طلب PiP
-        await tryPlayVideo(video);
+        // Critical for Safari: ensure the video is actually playing before requesting PiP
+        // (user gesture is already present because this is called from button click)
+        try {
+          await video.play();
+        } catch (_) {
+          // If play fails we still attempt PiP; some Safari versions allow it
+        }
+
+        // Small delay helps some Safari builds that need the play promise to settle
+        await new Promise(r => setTimeout(r, 50));
+
         if (typeof video.requestPictureInPicture === 'function') {
           await video.requestPictureInPicture();
         } else if (typeof video.webkitSetPresentationMode === 'function') {
@@ -692,6 +805,10 @@ body.fs-active.controls-hidden #viewerControls{
     currentVrSize = Math.max(35, Math.min(100, Number(val)));
     $('vrScaleText').textContent = currentVrSize + '%';
     $('viewer').style.setProperty('--vr-size', currentVrSize + '%');
+    // Re-apply rotation sizing if needed
+    if (vrRotation === 90 || vrRotation === 270) {
+      applyVrRotation();
+    }
   }
 
   function updateVrIpd(val) {
@@ -741,6 +858,10 @@ body.fs-active.controls-hidden #viewerControls{
     try {
       await init();
 
+      // Clean any previous session
+      clearAllListeners();
+      clearTimers();
+
       stream = await navigator.mediaDevices.getDisplayMedia({
         video: {
           width: { ideal: 1920 },
@@ -789,18 +910,25 @@ body.fs-active.controls-hidden #viewerControls{
       pc.addTrack(track, stream);
 
       pc.onicecandidate = e => {
-        if (e.candidate) room.child('senderCandidates').push(e.candidate.toJSON());
+        if (e.candidate && room) {
+          room.child('senderCandidates').push(e.candidate.toJSON()).catch(() => {});
+        }
       };
 
       const offer = await pc.createOffer();
       await pc.setLocalDescription(offer);
       await room.child('offer').set({ type: offer.type, sdp: offer.sdp });
 
-      watch(room.child('receiverCandidates'), pc);
+      watchCandidates(room.child('receiverCandidates'), pc);
 
-      room.child('answer').on('value', async s => {
+      // Answer listener – only accept if we do not already have a remote description
+      // or if this is a fresh connection (prevents ignoring new answer after reconnect logic)
+      const answerCallback = async s => {
         const a = s.val();
-        if (a && !pc.currentRemoteDescription) {
+        if (!a || !pc) return;
+        // Accept new answer only when we have no remote description yet
+        // (on reconnect the desktop side usually keeps the same offer; phone creates new answer)
+        if (!pc.currentRemoteDescription) {
           try {
             await pc.setRemoteDescription(new RTCSessionDescription(a));
             msg('desktopStatus', 'استلمنا رد الآيفون، جارٍ الاتصال…', 'ok');
@@ -808,7 +936,8 @@ body.fs-active.controls-hidden #viewerControls{
             msg('desktopStatus', 'تعذر قبول الرد: ' + e.message, 'err');
           }
         }
-      });
+      };
+      addListener(room.child('answer'), 'value', answerCallback);
 
       $('stopBtn').disabled = false;
       msg('desktopStatus', 'الرمز صالح حوالي 4 ساعات. أدخل الرمز في الآيفون واترك الصفحة مفتوحة.', 'ok');
@@ -841,10 +970,23 @@ body.fs-active.controls-hidden #viewerControls{
     videoTrackReceived = false;
     currentStream = null;
 
+    // Full cleanup of previous connection before starting a new one
+    clearAllListeners();
+    clearTimers();
+
     if (pc) {
       try { pc.close(); } catch (_) {}
       pc = null;
     }
+
+    // Clear old video sources so we do not show stale frames
+    ['remoteVideo', 'leftVideo', 'rightVideo'].forEach(id => {
+      const v = $(id);
+      if (v) {
+        v.srcObject = null;
+      }
+    });
+    hidePlayButtons();
 
     try {
       await init();
@@ -858,12 +1000,6 @@ body.fs-active.controls-hidden #viewerControls{
       }
 
       peer();
-
-      ['remoteVideo', 'leftVideo', 'rightVideo'].forEach(id => {
-        const v = $(id);
-        if (v) v.srcObject = null;
-      });
-      hidePlayButtons();
 
       pc.ontrack = (e) => {
         videoTrackReceived = true;
@@ -893,14 +1029,20 @@ body.fs-active.controls-hidden #viewerControls{
       };
 
       pc.onicecandidate = e => {
-        if (e.candidate) room.child('receiverCandidates').push(e.candidate.toJSON());
+        if (e.candidate && room) {
+          room.child('receiverCandidates').push(e.candidate.toJSON()).catch(() => {});
+        }
       };
 
-      watch(room.child('senderCandidates'), pc);
+      watchCandidates(room.child('senderCandidates'), pc);
 
+      // Always use the latest offer from the room
       await pc.setRemoteDescription(new RTCSessionDescription(d.offer));
       const answer = await pc.createAnswer();
       await pc.setLocalDescription(answer);
+
+      // Overwrite the answer so the desktop side receives the newest one
+      // (important for reconnect scenarios)
       await room.child('answer').set({ type: answer.type, sdp: answer.sdp });
 
       $('phoneStopBtn').disabled = false;
@@ -909,9 +1051,11 @@ body.fs-active.controls-hidden #viewerControls{
       msg('phoneStatus', isReconnect ? 'جارٍ إعادة الاتصال…' : 'تم إرسال الرد، جارٍ الاتصال…', 'ok');
       updateDiagnostics();
 
-      const diagInterval = setInterval(() => {
+      // Diagnostics timer – stored so we can clear it later
+      diagTimer = setInterval(() => {
         if (!pc || pc.connectionState === 'closed') {
-          clearInterval(diagInterval);
+          clearInterval(diagTimer);
+          diagTimer = null;
           return;
         }
         updateDiagnostics();
@@ -974,10 +1118,9 @@ body.fs-active.controls-hidden #viewerControls{
 
   // ===== Stop =====
   function stop() {
-    if (statsTimer) {
-      clearInterval(statsTimer);
-      statsTimer = null;
-    }
+    clearAllListeners();
+    clearTimers();
+
     if (pc) {
       try { pc.close(); } catch (_) {}
       pc = null;
@@ -989,12 +1132,13 @@ body.fs-active.controls-hidden #viewerControls{
     if (room && role === 'desktop') {
       room.remove().catch(() => {});
     }
+    room = null;
 
     currentStream = null;
     videoTrackReceived = false;
     releaseWakeLock();
 
-    // خروج من PiP إن كان مفتوحاً
+    // Exit PiP if open
     try {
       if (document.pictureInPictureElement) {
         document.exitPictureInPicture().catch(() => {});
@@ -1011,6 +1155,7 @@ body.fs-active.controls-hidden #viewerControls{
     $('createBtn').disabled = false;
     $('joinBtn').disabled = false;
     $('reconnectBtn').disabled = false;
+    $('fsReconnectBtn').disabled = false;
     $('viewerPanel').classList.add('hidden');
     $('roomBox').classList.add('hidden');
     $('localPreview').classList.add('hidden');
@@ -1022,6 +1167,20 @@ body.fs-active.controls-hidden #viewerControls{
     setDiag('phoneDiag', '');
     msg(role === 'desktop' ? 'desktopStatus' : 'phoneStatus', 'تم إيقاف الاتصال.');
   }
+
+  // ===== Page unload cleanup =====
+  window.addEventListener('pagehide', () => {
+    clearAllListeners();
+    clearTimers();
+    if (pc) {
+      try { pc.close(); } catch (_) {}
+    }
+    releaseWakeLock();
+  });
+  window.addEventListener('beforeunload', () => {
+    clearAllListeners();
+    clearTimers();
+  });
 
   // ===== Events =====
   $('desktopBtn').onclick = () => show('desktop');
@@ -1038,20 +1197,27 @@ body.fs-active.controls-hidden #viewerControls{
   $('fsCinemaBtn').onclick = () => enterFullscreenMode('cinema');
   $('fsVrBtn').onclick = () => enterFullscreenMode('stereo');
   $('exitFsBtn').onclick = exitFullscreenMode;
-  $('rotateVideoBtn').onclick = () => {
-    videoRotated = !videoRotated;
-    updateVideoRotation();
-  };
+
   $('pipBtn').onclick = () => togglePip();
 
-  document.addEventListener('fullscreenchange', updateVideoRotation);
-  document.addEventListener('webkitfullscreenchange', updateVideoRotation);
-  window.addEventListener('resize', updateVideoRotation);
+  // VR rotation select
+  $('vrRotateSelect').onchange = e => {
+    setVrRotation(e.target.value);
+  };
 
-  // تحديث حالة زر PiP عند الدخول/الخروج
+  document.addEventListener('fullscreenchange', () => {
+    applyVrRotation();
+  });
+  document.addEventListener('webkitfullscreenchange', () => {
+    applyVrRotation();
+  });
+  window.addEventListener('resize', () => {
+    applyVrRotation();
+  });
+
+  // PiP enter / leave events (standard + Safari)
   document.addEventListener('enterpictureinpicture', updatePipButtonState);
   document.addEventListener('leavepictureinpicture', updatePipButtonState);
-  // Safari webkit events
   ['remoteVideo', 'leftVideo', 'rightVideo'].forEach(id => {
     const v = $(id);
     if (!v) return;
@@ -1071,6 +1237,7 @@ body.fs-active.controls-hidden #viewerControls{
   $('resetScaleBtn').onclick = () => {
     updateVrScale(75);
     updateVrIpd(0);
+    setVrRotation(0);
   };
 
   $('joinCode').oninput = e => {
@@ -1081,10 +1248,11 @@ body.fs-active.controls-hidden #viewerControls{
     setViewMode(e.target.value);
   };
 
+  // Initial state
   setViewMode('cinema');
-  updateVideoRotation();
   updateVrScale(75);
   updateVrIpd(0);
+  setVrRotation(0);
 })();
 </script>
 </body>
