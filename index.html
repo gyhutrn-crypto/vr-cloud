@@ -633,50 +633,53 @@ body.fs-active.controls-hidden #viewerControls{
   }
 
   // ===== Full display rotation (Cinema + VR) =====
+  // Rotate the complete viewing surface, never the individual eye videos.
+  // The phone can stay portrait while the viewer becomes a landscape viewport.
   function applyVrRotation() {
     const mode = $('viewMode').value;
+    const wrap = $('viewerWrap');
     const viewer = $('viewer');
-    const single = $('remoteVideo');
-    const eyes = [$('leftEye'), $('rightEye')];
-    const videos = [single, $('leftVideo'), $('rightVideo')];
-
-    videos.forEach(v => {
-      if (!v) return;
-      ['width','height','maxWidth','maxHeight','position','left','top','transform','objectFit'].forEach(k => v.style[k] = '');
-    });
-    viewer.style.height = '';
-
-    if (mode !== 'stereo' && (vrRotation === 90 || vrRotation === 270) &&
-        !document.body.classList.contains('fs-active')) {
-      viewer.style.height = '55vh';
-    }
-
+    const isFullscreen = document.body.classList.contains('fs-active');
     $('vrRotateSelect').value = String(vrRotation);
-    requestAnimationFrame(() => {
-      const targets = mode === 'stereo'
-        ? [[$('leftVideo'), eyes[0]], [$('rightVideo'), eyes[1]]]
-        : [[single, viewer]];
 
-      targets.forEach(([video, area]) => {
-        if (!video || !area) return;
-        const width = area.clientWidth;
-        const height = area.clientHeight;
-        if (!width || !height) return;
-
-        if (vrRotation === 90 || vrRotation === 270) {
-          video.style.width = height + 'px';
-          video.style.height = width + 'px';
-          video.style.maxWidth = 'none';
-          video.style.maxHeight = 'none';
-          video.style.position = 'absolute';
-          video.style.left = '50%';
-          video.style.top = '50%';
-          video.style.transform = 'translate(-50%, -50%) rotate(' + vrRotation + 'deg)';
-          video.style.objectFit = 'contain';
-        } else if (vrRotation === 180) {
-          video.style.transform = 'rotate(180deg)';
-        }
+    // Reset all previous transforms and dimensions.
+    ['position','left','top','width','height','maxHeight','transform','transformOrigin'].forEach(k => {
+      viewer.style[k] = '';
+    });
+    wrap.style.height = '';
+    [$('remoteVideo'), $('leftVideo'), $('rightVideo')].forEach(video => {
+      if (!video) return;
+      ['width','height','maxWidth','maxHeight','position','left','top','transform','objectFit'].forEach(k => {
+        video.style[k] = '';
       });
+    });
+
+    if (vrRotation === 0) return;
+
+    requestAnimationFrame(() => {
+      // Keep a real viewport for the absolutely positioned, rotated viewer.
+      if (vrRotation === 90 || vrRotation === 270) {
+        wrap.style.height = isFullscreen ? '100dvh' : '55vh';
+      }
+      const width = wrap.clientWidth;
+      const height = wrap.clientHeight;
+      if (!width || !height) return;
+
+      if (vrRotation === 90 || vrRotation === 270) {
+        // Swap width/height, then rotate the entire cinema/VR surface.
+        // Stereo's two .eye panels remain side-by-side in their own layout.
+        viewer.style.position = 'absolute';
+        viewer.style.left = '50%';
+        viewer.style.top = '50%';
+        viewer.style.width = height + 'px';
+        viewer.style.height = width + 'px';
+        viewer.style.maxHeight = 'none';
+        viewer.style.transform = 'translate(-50%, -50%) rotate(' + vrRotation + 'deg)';
+        viewer.style.transformOrigin = 'center center';
+      } else if (vrRotation === 180) {
+        viewer.style.transform = 'rotate(180deg)';
+        viewer.style.transformOrigin = 'center center';
+      }
       updateDiagnostics();
     });
   }
