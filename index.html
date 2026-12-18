@@ -224,6 +224,10 @@ body.fs-active.controls-hidden #viewerControls{
   min-width:70px;
 }
 
+/* Distinct PiP control */
+#pipBtn{background:#7c3aed;color:#fff;border:1px solid #a78bfa}
+#pipBtn.is-active{background:#15803d;border-color:#4ade80;color:#fff}
+
 .play-overlay{
   position:absolute;
   inset:0;
@@ -293,7 +297,7 @@ body.fs-active.controls-hidden #viewerControls{
 
     <button id="fsCinemaBtn" class="blue">ملء الشاشة (سينما)</button>
     <button id="fsVrBtn" class="purple">ملء الشاشة (VR)</button>
-    <button id="pipBtn" class="secondary" type="button">نافذة عائمة PiP</button>
+    <button id="pipBtn" class="pip-button" type="button">نافذة عائمة PiP</button>
 
     <div class="scale-box hidden" id="vrScaleControl">
       <span class="small">الحجم:</span>
@@ -687,14 +691,14 @@ body.fs-active.controls-hidden #viewerControls{
         viewer.style.transformOrigin = 'center center';
 
         if (mode === 'stereo') {
-          // 90° clockwise sends the pre-rotation bottom panel to visual left.
-          // 270° sends the pre-rotation top panel to visual left.
-          viewer.style.flexDirection = vrRotation === 90 ? 'column-reverse' : 'column';
+          // Keep the eyes in a horizontal row before rotating the whole canvas.
+          // After a 90° turn, the two halves become a top/bottom stack.
+          viewer.style.flexDirection = 'row';
           viewer.style.direction = 'ltr';
           eyes.forEach(eye => {
-            eye.style.width = '100%';
-            eye.style.height = '50%';
-            // Lock each eye to exactly half; do not let flex grow/shrink it.
+            eye.style.width = '50%';
+            eye.style.height = '100%';
+            // Lock each eye to exactly half of the pre-rotation canvas.
             eye.style.flex = '0 0 50%';
           });
         }
@@ -725,95 +729,92 @@ body.fs-active.controls-hidden #viewerControls{
 
   function isPipSupported(video) {
     if (!video) return false;
-    if (document.pictureInPictureEnabled && typeof video.requestPictureInPicture === 'function') {
-      return true;
+
+    // Prefer WebKit's capability probe on iPhone Safari.
+    if (typeof video.webkitSupportsPresentationMode === 'function') {
+      try {
+        if (video.webkitSupportsPresentationMode('picture-in-picture')) return true;
+      } catch (_) {}
     }
-    // Safari iOS / older WebKit
-    if (typeof video.webkitSupportsPresentationMode === 'function' &&
-        video.webkitSupportsPresentationMode('picture-in-picture')) {
-      return true;
-    }
-    return false;
+
+    return !!(document.pictureInPictureEnabled &&
+      typeof video.requestPictureInPicture === 'function');
   }
 
   function isInPip(video) {
     if (!video) return false;
     if (document.pictureInPictureElement === video) return true;
-    if (typeof video.webkitPresentationMode === 'string' &&
-        video.webkitPresentationMode === 'picture-in-picture') {
-      return true;
-    }
-    return false;
+    return typeof video.webkitPresentationMode === 'string' &&
+      video.webkitPresentationMode === 'picture-in-picture';
+  }
+
+  function showPipError(error) {
+    const detail = error && (error.name || error.message)
+      ? (error.name || '') + (error.message ? ': ' + error.message : '')
+      : String(error || 'Unknown error');
+    msg('phoneStatus', 'تعذر فتح PiP من Safari: ' + detail, 'err');
+    updatePipButtonState();
   }
 
   function togglePip() {
     const video = getPipVideo();
     if (!video || !video.srcObject) {
-      msg('phoneStatus', 'لا يوجد فيديو حالياً لفتح نافذة PiP.', 'warn');
+      msg('phoneStatus', 'لا يوجد فيديو متصل حاليًا لفتح PiP.', 'warn');
       return;
     }
 
     if (!isPipSupported(video)) {
-      msg('phoneStatus', 'المتصفح لا يدعم نافذة PiP. جرّب Safari على iOS.', 'err');
+      msg('phoneStatus', 'Safari لا يتيح PiP لهذا الفيديو حاليًا. تأكد من تشغيل الفيديو داخل Safari وليس من أيقونة الشاشة الرئيسية.', 'err');
       return;
     }
 
-    // PiP must be requested directly inside the button click. Do not await
-    // play() or a timer first, otherwise Safari may lose user activation.
-    if (!isInPip(video)) {
-      if (video.paused || video.ended || video.readyState < 2) {
-        msg('phoneStatus', 'شغّل الفيديو أولاً وانتظر ظهور الصورة، ثم اضغط PiP.', 'warn');
+    // Keep the API call directly inside the user's tap for iOS user activation.
+    try {
+      if (typeof video.webkitSetPresentationMode === 'function' &&
+          typeof video.webkitSupportsPresentationMode === 'function' &&
+          video.webkitSupportsPresentationMode('picture-in-picture')) {
+        const nextMode = isInPip(video) ? 'inline' : 'picture-in-picture';
+        video.webkitSetPresentationMode(nextMode);
+        updatePipButtonState();
+        msg('phoneStatus', nextMode === 'picture-in-picture'
+          ? 'تم إرسال طلب PiP إلى Safari.'
+          : 'تم إغلاق PiP.', 'ok');
         return;
       }
 
-      try {
-        if (typeof video.requestPictureInPicture === 'function') {
-          const request = video.requestPictureInPicture();
-          request.then(() => {
-            updatePipButtonState();
-            msg('phoneStatus', 'تم فتح النافذة العائمة. يمكنك تصغير Safari.', 'ok');
-          }).catch(e => {
-            msg('phoneStatus', 'تعذر فتح PiP: ' + (e.message || e), 'err');
-            updatePipButtonState();
-          });
-        } else if (typeof video.webkitSetPresentationMode === 'function') {
-          // WebKit's iOS API must also be called synchronously in the click.
-          video.webkitSetPresentationMode('picture-in-picture');
-          updatePipButtonState();
-          msg('phoneStatus', 'تم طلب فتح النافذة العائمة.', 'ok');
+      if (isInPip(video)) {
+        if (document.pictureInPictureElement === video &&
+            typeof document.exitPictureInPicture === 'function') {
+          document.exitPictureInPicture()
+            .then(() => {
+              updatePipButtonState();
+              msg('phoneStatus', 'تم إغلاق PiP.', 'ok');
+            })
+            .catch(showPipError);
         }
-      } catch (e) {
-        msg('phoneStatus', 'تعذر فتح PiP: ' + (e.message || e), 'err');
+        return;
       }
-      return;
-    }
 
-    try {
-      if (document.pictureInPictureElement === video &&
-          typeof document.exitPictureInPicture === 'function') {
-        document.exitPictureInPicture().then(() => {
-          updatePipButtonState();
-          msg('phoneStatus', 'تم إغلاق النافذة العائمة.', 'ok');
-        }).catch(e => {
-          msg('phoneStatus', 'تعذر إغلاق PiP: ' + (e.message || e), 'err');
-        });
-      } else if (typeof video.webkitSetPresentationMode === 'function') {
-        video.webkitSetPresentationMode('inline');
-        updatePipButtonState();
-        msg('phoneStatus', 'تم إغلاق النافذة العائمة.', 'ok');
+      if (typeof video.requestPictureInPicture === 'function') {
+        video.requestPictureInPicture()
+          .then(() => {
+            updatePipButtonState();
+            msg('phoneStatus', 'تم فتح PiP.', 'ok');
+          })
+          .catch(showPipError);
+      } else {
+        msg('phoneStatus', 'واجهة PiP غير متاحة لهذا الفيديو في هذا المتصفح.', 'err');
       }
     } catch (e) {
-      msg('phoneStatus', 'تعذر إغلاق PiP: ' + (e.message || e), 'err');
+      showPipError(e);
     }
   }
 
   function updatePipButtonState() {
     const video = getPipVideo();
-    if (isInPip(video)) {
-      $('pipBtn').textContent = 'إغلاق PiP';
-    } else {
-      $('pipBtn').textContent = 'نافذة عائمة PiP';
-    }
+    const active = isInPip(video);
+    $('pipBtn').textContent = active ? 'إغلاق PiP' : 'نافذة عائمة PiP';
+    $('pipBtn').classList.toggle('is-active', active);
   }
 
   // ===== VR Size & IPD Controls =====
