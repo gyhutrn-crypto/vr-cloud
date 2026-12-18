@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
 <meta name="theme-color" content="#000000">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<title>VR Cloud v1.3</title>
+<title>VR Cloud v1.4</title>
 <style>
 :root{color-scheme:dark;--bg:#0b1220;--panel:#121e30;--line:#26364d;--txt:#edf4ff;--muted:#a9bad0;--blue:#4388ef;--green:#20b77a;--orange:#e6a23c;--purple:#8b5cf6;--red:#d94854}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
@@ -93,21 +93,12 @@ select{padding:9px 10px;border-radius:10px;background:#091321;color:#fff;border:
   transform-origin:center center;
 }
 
-/* VR rotation classes – apply only to stereo eye videos */
-.viewer.stereo .eye video.rot-0{
-  transform:rotate(0deg);
-}
-.viewer.stereo .eye video.rot-90{
-  transform:rotate(90deg);
-}
-.viewer.stereo .eye video.rot-180{
-  transform:rotate(180deg);
-}
-.viewer.stereo .eye video.rot-270{
-  transform:rotate(270deg);
-}
-
-/* When rotated 90 or 270, swap logical width/height via JS for proper contain without stretch */
+/* Rotation is applied to the video image inside each fixed viewing area.
+   In VR the two eye panels stay side-by-side at every angle. */
+.viewer .eye{position:relative}
+.viewer .eye video{transform-origin:center center}
+.viewer.cinema{position:relative}
+.viewer.cinema video.single{transform-origin:center center}
 
 /* ===== Fullscreen Modes (Cinema & VR) ===== */
 body.fs-active{
@@ -249,7 +240,7 @@ body.fs-active.controls-hidden #viewerControls{
 <header>
   <h1>VR Cloud</h1>
   <p>مشاركة شاشة الكمبيوتر إلى الآيفون عبر WebRTC</p>
-  <span class="small">v1.3 — PiP + تدوير VR (0/90/180/270) + IPD + ضبط مقاس VR</span>
+  <span class="small">v1.4 — تدوير العرض الكامل (سينما + VR) + PiP + IPD</span>
 </header>
 
 <section class="card">
@@ -318,9 +309,9 @@ body.fs-active.controls-hidden #viewerControls{
       <button id="resetScaleBtn" class="secondary" style="padding:5px 8px;font-size:11px">إعادة</button>
     </div>
 
-    <!-- VR Rotation control (only for stereo) -->
-    <div class="vr-rotate-box hidden" id="vrRotateControl">
-      <span class="small">تدوير VR:</span>
+    <!-- Full display rotation control (Cinema + VR) -->
+    <div class="vr-rotate-box" id="vrRotateControl">
+      <span class="small">تدوير العرض:</span>
       <select id="vrRotateSelect" title="تدوير صورة VR">
         <option value="0">0°</option>
         <option value="90">90°</option>
@@ -365,7 +356,7 @@ body.fs-active.controls-hidden #viewerControls{
     - الاتصال يعتمد على STUN فقط. بعض الشبكات المقيدة (مثل بعض شبكات الجوال أو الجدران النارية) قد لا تسمح بالاتصال المباشر بدون خادم TURN.
   </p>
 </section>
-<footer>VR Cloud v1.3</footer>
+<footer>VR Cloud v1.4 — تحديث تدوير العرض الكامل | Build 2026-12-18</footer>
 </main>
 
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
@@ -631,7 +622,7 @@ body.fs-active.controls-hidden #viewerControls{
       leftEye.classList.add('hidden');
       rightEye.classList.add('hidden');
       scaleCtrl.classList.add('hidden');
-      rotateCtrl.classList.add('hidden');
+      rotateCtrl.classList.remove('hidden');
     }
 
     if (currentStream) {
@@ -641,68 +632,53 @@ body.fs-active.controls-hidden #viewerControls{
     }
   }
 
-  // ===== VR Rotation (stereo only) =====
+  // ===== Full display rotation (Cinema + VR) =====
   function applyVrRotation() {
     const mode = $('viewMode').value;
-    const left = $('leftVideo');
-    const right = $('rightVideo');
+    const viewer = $('viewer');
     const single = $('remoteVideo');
+    const eyes = [$('leftEye'), $('rightEye')];
+    const videos = [single, $('leftVideo'), $('rightVideo')];
 
-    // Clear any previous rotation classes and inline styles from all videos
-    [left, right, single].forEach(v => {
+    videos.forEach(v => {
       if (!v) return;
-      v.classList.remove('rot-0', 'rot-90', 'rot-180', 'rot-270');
-      v.style.width = '';
-      v.style.height = '';
-      v.style.maxWidth = '';
-      v.style.maxHeight = '';
-      v.style.position = '';
-      v.style.top = '';
-      v.style.left = '';
-      v.style.transform = '';
-      v.style.objectFit = '';
+      ['width','height','maxWidth','maxHeight','position','left','top','transform','objectFit'].forEach(k => v.style[k] = '');
     });
+    viewer.style.height = '';
 
-    // Only apply rotation in stereo mode
-    if (mode !== 'stereo') {
-      $('vrRotateSelect').value = String(vrRotation);
-      return;
-    }
-
-    const rotClass = 'rot-' + vrRotation;
-    [left, right].forEach(v => {
-      if (!v) return;
-      v.classList.add(rotClass);
-    });
-
-    // For 90° and 270° we need to adjust sizing so the video fits without stretch/crop
-    // after rotation (CSS rotate does not change layout box).
-    if (vrRotation === 90 || vrRotation === 270) {
-      requestAnimationFrame(() => {
-        [left, right].forEach(v => {
-          if (!v || !v.parentElement) return;
-          const area = v.parentElement;
-          const aw = area.clientWidth;
-          const ah = area.clientHeight;
-          if (!aw || !ah) return;
-
-          // After 90/270 the visual width becomes the old height.
-          // Keep object-fit contain and center via transform-origin.
-          // We set the video element size so that after rotation it fills the eye area properly.
-          const sizePct = currentVrSize / 100;
-          // Use the smaller dimension as base to avoid overflow
-          const base = Math.min(aw, ah) * sizePct;
-          v.style.width = base + 'px';
-          v.style.height = base + 'px';
-          v.style.maxWidth = 'none';
-          v.style.maxHeight = 'none';
-          v.style.objectFit = 'contain';
-        });
-      });
+    if (mode !== 'stereo' && (vrRotation === 90 || vrRotation === 270) &&
+        !document.body.classList.contains('fs-active')) {
+      viewer.style.height = '55vh';
     }
 
     $('vrRotateSelect').value = String(vrRotation);
-    updateDiagnostics();
+    requestAnimationFrame(() => {
+      const targets = mode === 'stereo'
+        ? [[$('leftVideo'), eyes[0]], [$('rightVideo'), eyes[1]]]
+        : [[single, viewer]];
+
+      targets.forEach(([video, area]) => {
+        if (!video || !area) return;
+        const width = area.clientWidth;
+        const height = area.clientHeight;
+        if (!width || !height) return;
+
+        if (vrRotation === 90 || vrRotation === 270) {
+          video.style.width = height + 'px';
+          video.style.height = width + 'px';
+          video.style.maxWidth = 'none';
+          video.style.maxHeight = 'none';
+          video.style.position = 'absolute';
+          video.style.left = '50%';
+          video.style.top = '50%';
+          video.style.transform = 'translate(-50%, -50%) rotate(' + vrRotation + 'deg)';
+          video.style.objectFit = 'contain';
+        } else if (vrRotation === 180) {
+          video.style.transform = 'rotate(180deg)';
+        }
+      });
+      updateDiagnostics();
+    });
   }
 
   function setVrRotation(deg) {
@@ -1262,6 +1238,9 @@ body.fs-active.controls-hidden #viewerControls{
   $('viewMode').onchange = e => {
     setViewMode(e.target.value);
   };
+
+  window.addEventListener('resize', () => applyVrRotation());
+  window.addEventListener('orientationchange', () => setTimeout(applyVrRotation, 100));
 
   // Initial state
   setViewMode('cinema');
