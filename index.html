@@ -391,6 +391,7 @@ body.fs-active.controls-hidden #viewerControls{
   let currentVrSize = 75;
   let currentVrIpd = 0;
   let vrRotation = 0; // 0 | 90 | 180 | 270
+  let vrRotationFrame = 0;
 
   // Track active Firebase listeners so we can remove them cleanly
   let activeListeners = [];
@@ -633,10 +634,9 @@ body.fs-active.controls-hidden #viewerControls{
   }
 
   // ===== Full display rotation (Cinema + VR) =====
-  // Rotate the complete viewing surface, never the individual eye videos.
-  // The phone can stay portrait while the viewer becomes a landscape viewport.
-  // Rotate the complete viewer. In stereo quarter-turn mode, reverse the
-  // eye layout to a column BEFORE rotation so it appears side-by-side AFTER rotation.
+  // Keep the phone itself in portrait; rotate a landscape-sized viewing surface.
+  // For stereo, choose the pre-rotation eye order so the final visual order
+  // remains Left Eye on the left and Right Eye on the right.
   function applyVrRotation() {
     const mode = $('viewMode').value;
     const wrap = $('viewerWrap');
@@ -644,17 +644,18 @@ body.fs-active.controls-hidden #viewerControls{
     const eyes = [$('leftEye'), $('rightEye')];
     const isFullscreen = document.body.classList.contains('fs-active');
     const quarterTurn = vrRotation === 90 || vrRotation === 270;
+    const frame = ++vrRotationFrame;
 
     $('vrRotateSelect').value = String(vrRotation);
 
-    // Reset viewer geometry and stereo eye layout.
+    // Clear all rotation-specific inline styles before applying the new state.
     ['position','left','top','width','height','maxHeight','transform','transformOrigin','flexDirection'].forEach(k => {
       viewer.style[k] = '';
     });
     wrap.style.height = '';
     eyes.forEach(eye => {
       if (!eye) return;
-      ['width','height','flexBasis'].forEach(k => eye.style[k] = '');
+      ['width','height','flex','flexBasis'].forEach(k => eye.style[k] = '');
     });
     [$('remoteVideo'), $('leftVideo'), $('rightVideo')].forEach(video => {
       if (!video) return;
@@ -666,8 +667,11 @@ body.fs-active.controls-hidden #viewerControls{
     if (vrRotation === 0) return;
 
     requestAnimationFrame(() => {
+      // Ignore a queued layout from an older angle or screen-size change.
+      if (frame !== vrRotationFrame) return;
+
       if (quarterTurn) {
-        // Use a landscape-sized canvas inside the portrait phone viewport.
+        // The rotated canvas must have landscape dimensions before it is turned.
         wrap.style.height = isFullscreen ? '100dvh' : '55vh';
         const width = wrap.clientWidth;
         const height = wrap.clientHeight;
@@ -683,13 +687,15 @@ body.fs-active.controls-hidden #viewerControls{
         viewer.style.transformOrigin = 'center center';
 
         if (mode === 'stereo') {
-          // Critical: a row rotated 90° becomes a vertical stack.
-          // A column rotated 90° becomes the required horizontal L/R pair.
-          viewer.style.flexDirection = 'column';
+          // 90° clockwise sends the pre-rotation bottom panel to visual left.
+          // 270° sends the pre-rotation top panel to visual left.
+          viewer.style.flexDirection = vrRotation === 90 ? 'column-reverse' : 'column';
+          viewer.style.direction = 'ltr';
           eyes.forEach(eye => {
             eye.style.width = '100%';
             eye.style.height = '50%';
-            eye.style.flexBasis = '50%';
+            // Lock each eye to exactly half; do not let flex grow/shrink it.
+            eye.style.flex = '0 0 50%';
           });
         }
       } else if (vrRotation === 180) {
