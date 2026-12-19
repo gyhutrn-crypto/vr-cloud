@@ -847,11 +847,21 @@ body.fs-active.controls-hidden #viewerControls{
     $('fsVrBtn').classList.add('hidden');
     requestWakeLock();
 
-    const wrap = $('viewerWrap');
-    if (wrap.requestFullscreen) {
-      wrap.requestFullscreen().catch(() => {});
-    } else if (wrap.webkitRequestFullscreen) {
-      wrap.webkitRequestFullscreen();
+    // Fullscreen the whole viewer panel, not only the video wrapper.
+    // The PiP and exit controls live beside viewerWrap and must remain
+    // inside the fullscreen element so they stay visible and tappable.
+    const panel = $('viewerPanel');
+    if (panel.requestFullscreen) {
+      const request = panel.requestFullscreen();
+      if (request && typeof request.catch === 'function') {
+        request.catch(() => {
+          // Keep the CSS fullscreen fallback already enabled above.
+        });
+      }
+    } else if (panel.webkitRequestFullscreen) {
+      try { panel.webkitRequestFullscreen(); } catch (_) {
+        // Keep the CSS fullscreen fallback already enabled above.
+      }
     }
   }
 
