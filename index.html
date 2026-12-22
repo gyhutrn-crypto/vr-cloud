@@ -163,9 +163,32 @@ body.fs-active #viewerPanel{
   box-sizing:border-box;
 }
 body.fs-active #viewerControls{
+  position:relative;
+  z-index:10020;
   pointer-events:auto;
   touch-action:manipulation;
-  z-index:10010;
+  isolation:isolate;
+}
+body.fs-active #manualPlayBtn,
+body.fs-active #pipBtn,
+body.fs-active #exitFsBtn{
+  position:relative;
+  z-index:10021;
+  pointer-events:auto;
+  touch-action:manipulation;
+}
+body.fs-active .viewer-wrap{
+  position:relative;
+  z-index:1;
+}
+body.fs-active #playOverlay{
+  z-index:5;
+  pointer-events:auto;
+}
+body.fs-active #playOverlay button{
+  position:relative;
+  z-index:6;
+  pointer-events:auto;
 }
 body.fs-active #pipBtn{
   position:relative;
