@@ -147,6 +147,33 @@ body.fs-active .viewer.stereo{
   border-radius:0;
 }
 
+/* iPhone Safari: use CSS fullscreen so controls remain tappable
+   and do not enter native element-fullscreen, which can trap touches. */
+body.fs-active #viewerPanel{
+  position:fixed;
+  inset:0;
+  z-index:9999;
+  width:100vw;
+  height:100vh;
+  height:100dvh;
+  max-height:100dvh;
+  margin:0;
+  padding:12px;
+  overflow:auto;
+  box-sizing:border-box;
+}
+body.fs-active #viewerControls{
+  pointer-events:auto;
+  touch-action:manipulation;
+  z-index:10010;
+}
+body.fs-active #pipBtn{
+  position:relative;
+  z-index:10011;
+  pointer-events:auto;
+  touch-action:manipulation;
+}
+
 /* Floating Controls inside Fullscreen */
 body.fs-active #viewerControls{
   position:fixed;
@@ -720,11 +747,14 @@ body.fs-active.controls-hidden #viewerControls{
   // ===== Picture-in-Picture (PiP) for iPhone / Safari =====
   function getPipVideo() {
     const mode = $('viewMode').value;
-    if (mode === 'stereo') {
-      // Prefer left eye video for PiP in VR mode
-      return $('leftVideo') || $('remoteVideo');
-    }
-    return $('remoteVideo');
+    const candidates = mode === 'stereo'
+      ? [$('leftVideo'), $('rightVideo'), $('remoteVideo')]
+      : [$('remoteVideo'), $('leftVideo'), $('rightVideo')];
+
+    // Select a video that actually owns the live stream and is playing.
+    return candidates.find(video =>
+      video && video.srcObject && !video.paused && video.readyState >= 2
+    ) || candidates.find(video => video && video.srcObject) || null;
   }
 
   function isPipSupported(video) {
@@ -835,6 +865,11 @@ body.fs-active.controls-hidden #viewerControls{
   }
 
   // ===== Fullscreen Controls (Cinema & VR) =====
+  function isIOSBrowser() {
+    return /iPad|iPhone|iPod/.test(navigator.userAgent) ||
+      (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  }
+
   function enterFullscreenMode(targetMode) {
     $('viewMode').value = targetMode;
     setViewMode(targetMode);
@@ -847,20 +882,22 @@ body.fs-active.controls-hidden #viewerControls{
     $('fsVrBtn').classList.add('hidden');
     requestWakeLock();
 
-    // Fullscreen the whole viewer panel, not only the video wrapper.
-    // The PiP and exit controls live beside viewerWrap and must remain
-    // inside the fullscreen element so they stay visible and tappable.
-    const panel = $('viewerPanel');
-    if (panel.requestFullscreen) {
-      const request = panel.requestFullscreen();
-      if (request && typeof request.catch === 'function') {
-        request.catch(() => {
+    // iPhone Safari uses the CSS fullscreen layout above. Native element
+    // fullscreen can capture touch input and make the PiP control unreachable.
+    // Keep native fullscreen for desktop browsers.
+    if (!isIOSBrowser()) {
+      const panel = $('viewerPanel');
+      if (panel.requestFullscreen) {
+        const request = panel.requestFullscreen();
+        if (request && typeof request.catch === 'function') {
+          request.catch(() => {
+            // Keep the CSS fullscreen fallback already enabled above.
+          });
+        }
+      } else if (panel.webkitRequestFullscreen) {
+        try { panel.webkitRequestFullscreen(); } catch (_) {
           // Keep the CSS fullscreen fallback already enabled above.
-        });
-      }
-    } else if (panel.webkitRequestFullscreen) {
-      try { panel.webkitRequestFullscreen(); } catch (_) {
-        // Keep the CSS fullscreen fallback already enabled above.
+        }
       }
     }
   }
