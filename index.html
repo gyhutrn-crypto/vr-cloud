@@ -1109,8 +1109,7 @@ body.fs-active.controls-hidden #viewerControls{
     });
     hidePlayButtons();
 
-    try {
-      code = n;
+    code = n;
       room = db.ref('rooms/' + n);
 
       const s = await room.once('value');
