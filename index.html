@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
 <meta name="theme-color" content="#000000">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<title>VR Cloud v1.4</title>
+<title>VR Cloud v1.5</title>
 <style>
 :root{color-scheme:dark;--bg:#0b1220;--panel:#121e30;--line:#26364d;--txt:#edf4ff;--muted:#a9bad0;--blue:#4388ef;--green:#20b77a;--orange:#e6a23c;--purple:#8b5cf6;--red:#d94854}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
@@ -294,7 +294,7 @@ body.fs-active.controls-hidden #viewerControls{
 <header>
   <h1>VR Cloud</h1>
   <p>مشاركة شاشة الكمبيوتر إلى الآيفون عبر WebRTC</p>
-  <span class="small">v1.4 — تدوير العرض الكامل (سينما + VR) + PiP + IPD</span>
+  <span class="small">v1.5 — اتصال تلقائي من الآيفون (سينما + VR) + PiP + IPD</span>
 </header>
 
 <section class="card">
@@ -303,19 +303,19 @@ body.fs-active.controls-hidden #viewerControls{
     <button id="desktopBtn">الكمبيوتر (إرسال الشاشة)</button>
     <button class="secondary" id="phoneBtn">الآيفون (استقبال الشاشة)</button>
   </div>
-  <p class="muted">افتح الرابط نفسه على الجهازين. أنشئ رمزاً على الكمبيوتر ثم أدخله في Safari على الآيفون.</p>
+  <p class="muted">افتح الموقع على الجهازين. على الكمبيوتر اسمح بمشاركة الشاشة مرة واحدة، وبعدها تحكم بالاتصال والعرض من الآيفون.</p>
 </section>
 
 <section class="card hidden" id="desktopPanel">
-  <h2>الكمبيوتر — مشاركة الشاشة</h2>
-  <p class="muted">أنشئ غرفة اتصال واسمح بمشاركة الشاشة. الرمز يبقى صالحاً حوالي 4 ساعات.</p>
+  <h2>الكمبيوتر — تجهيز الاستقبال</h2>
+  <p class="muted">اضغط مرة واحدة واسمح للمتصفح بمشاركة الشاشة. اترك هذه الصفحة مفتوحة؛ بعد ذلك ابدأ الاتصال واختر وضع العرض من الآيفون.</p>
   <div class="actions">
-    <button id="createBtn" class="green">إنشاء رمز اتصال</button>
+    <button id="createBtn" class="green">السماح بمشاركة الشاشة وتجهيز الكمبيوتر</button>
     <button id="stopBtn" class="secondary" disabled>إيقاف</button>
   </div>
   <div id="roomBox" class="hidden">
-    <div class="small" style="text-align:center">رمز الاتصال</div>
-    <div id="roomCode" class="code">------</div>
+    <div class="small" style="text-align:center">الكمبيوتر جاهز للاتصال من الآيفون</div>
+    <div id="roomCode" class="code">جاهز</div>
   </div>
   <video id="localPreview" class="local-preview hidden" autoplay playsinline muted></video>
   <div class="status" id="desktopStatus">جاهز.</div>
@@ -323,15 +323,19 @@ body.fs-active.controls-hidden #viewerControls{
 </section>
 
 <section class="card hidden" id="phonePanel">
-  <h2>الآيفون — الاتصال بالكمبيوتر</h2>
-  <label for="joinCode">أدخل رمز الاتصال (6 أرقام)</label>
-  <input id="joinCode" inputmode="numeric" maxlength="6" placeholder="000000">
+  <h2>الآيفون — التحكم والاتصال</h2>
+  <label for="phoneViewMode">اختر طريقة العرض</label>
+  <select id="phoneViewMode" style="width:100%;padding:13px">
+    <option value="cinema">سينما — شاشة واحدة</option>
+    <option value="stereo">VR — صورتان للنظارة</option>
+  </select>
   <div class="actions" style="margin-top:12px">
-    <button id="joinBtn" class="green">اتصال</button>
+    <button id="joinBtn" class="green">اتصال بالكمبيوتر</button>
     <button id="reconnectBtn" class="orange">إعادة الاتصال</button>
     <button id="phoneStopBtn" class="secondary" disabled>قطع الاتصال</button>
   </div>
-  <div class="status" id="phoneStatus">أدخل الرمز الظاهر على الكمبيوتر.</div>
+  <input id="joinCode" class="hidden" inputmode="numeric" maxlength="6" aria-hidden="true">
+  <div class="status" id="phoneStatus">اختر وضع العرض ثم اضغط اتصال. يجب أن يكون الكمبيوتر مجهزًا ومشاركة الشاشة مفعّلة.</div>
   <div class="diag" id="phoneDiag"></div>
 </section>
 
@@ -403,14 +407,14 @@ body.fs-active.controls-hidden #viewerControls{
 <section class="card">
   <h2>ملاحظات</h2>
   <p class="muted">
-    - الرمز يبقى صالحاً حوالي 4 ساعات.<br>
+    - جلسة الكمبيوتر تبقى صالحة حوالي 4 ساعات ما دامت مشاركة الشاشة والصفحة تعملان.<br>
     - عند قفل الشاشة قد ينقطع الاتصال (قيد نظام iOS)؛ زر "إعادة الاتصال" موجود دائماً للرجوع فوراً.<br>
     - للحصول على أفضل تجربة في وضع VR، اقلب الآيفون بالعرض (Landscape).<br>
     - نافذة PiP تعمل بشكل أفضل في وضع السينما (شاشة واحدة).<br>
     - الاتصال يعتمد على STUN فقط. بعض الشبكات المقيدة (مثل بعض شبكات الجوال أو الجدران النارية) قد لا تسمح بالاتصال المباشر بدون خادم TURN.
   </p>
 </section>
-<footer>VR Cloud v1.4 — تحديث تدوير العرض الكامل | Build 2026-12-18</footer>
+<footer>VR Cloud v1.5 — اتصال من الآيفون | Build 2026-12-24</footer>
 </main>
 
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
@@ -942,14 +946,11 @@ body.fs-active.controls-hidden #viewerControls{
   // ===== Desktop =====
   async function create() {
     $('createBtn').disabled = true;
+    let captureRequest;
     try {
-      await init();
-
-      // Clean any previous session
-      clearAllListeners();
-      clearTimers();
-
-      stream = await navigator.mediaDevices.getDisplayMedia({
+      // Request capture immediately from the click handler so the browser
+      // still recognizes the required user activation for getDisplayMedia.
+      captureRequest = navigator.mediaDevices.getDisplayMedia({
         video: {
           width: { ideal: 1920 },
           height: { ideal: 1080 },
@@ -957,6 +958,14 @@ body.fs-active.controls-hidden #viewerControls{
         },
         audio: false
       });
+
+      await init();
+
+      // Clean any previous session
+      clearAllListeners();
+      clearTimers();
+
+      stream = await captureRequest;
 
       const local = $('localPreview');
       local.srcObject = stream;
@@ -989,7 +998,7 @@ body.fs-active.controls-hidden #viewerControls{
       }
       if (!ok) throw new Error('تعذر إنشاء رمز. حاول مرة أخرى');
 
-      $('roomCode').textContent = code;
+      $('roomCode').textContent = 'جاهز';
       $('roomBox').classList.remove('hidden');
 
       peer();
@@ -1026,12 +1035,23 @@ body.fs-active.controls-hidden #viewerControls{
       };
       addListener(room.child('answer'), 'value', answerCallback);
 
+      // Publish the currently prepared desktop room so the phone can discover it
+      // without typing a pairing code. Only one active desktop session is advertised.
+      await db.ref('activeRoom').set({
+        code,
+        expiresAt: Date.now() + ROOM_TTL_MS,
+        updatedAt: firebase.database.ServerValue.TIMESTAMP
+      });
+
       $('stopBtn').disabled = false;
-      msg('desktopStatus', 'الرمز صالح حوالي 4 ساعات. أدخل الرمز في الآيفون واترك الصفحة مفتوحة.', 'ok');
+      msg('desktopStatus', 'الكمبيوتر جاهز. افتح الموقع من الآيفون واختر وضع العرض ثم اضغط اتصال.', 'ok');
       adaptive();
       updateDiagnostics();
 
     } catch (e) {
+      if (captureRequest && !stream) {
+        try { (await captureRequest).getTracks().forEach(t => t.stop()); } catch (_) {}
+      }
       msg('desktopStatus', e.message || 'حدث خطأ', 'err');
       $('createBtn').disabled = false;
       stop();
@@ -1040,18 +1060,32 @@ body.fs-active.controls-hidden #viewerControls{
 
   // ===== Phone Join / Reconnect =====
   async function join(isReconnect = false) {
-    const inputVal = $('joinCode').value.replace(/\D/g, '');
-    const n = (isReconnect && lastJoinCode) ? lastJoinCode : inputVal;
-
-    if (!/^\d{6}$/.test(n)) {
-      msg('phoneStatus', 'أدخل 6 أرقام صحيحة.', 'err');
-      return;
-    }
-
-    lastJoinCode = n;
-    $('joinCode').value = n;
-
+    let n = (isReconnect && lastJoinCode) ? lastJoinCode : '';
     $('joinBtn').disabled = true;
+    $('reconnectBtn').disabled = true;
+    $('fsReconnectBtn').disabled = true;
+
+    try {
+      await init();
+
+      // On the phone, discover the desktop room automatically.
+      if (!n) {
+        const activeSnapshot = await db.ref('activeRoom').once('value');
+        const active = activeSnapshot.val();
+        if (!active || !active.code || !active.expiresAt || active.expiresAt < Date.now()) {
+          throw new Error('الكمبيوتر غير جاهز. افتح الموقع عليه واضغط زر تجهيز الكمبيوتر واسمح بمشاركة الشاشة.');
+        }
+        n = String(active.code);
+      }
+
+      if (!/^\d{6}$/.test(n)) {
+        throw new Error('تعذر العثور على اتصال صالح. أعد تجهيز الكمبيوتر.');
+      }
+
+      lastJoinCode = n;
+      $('joinCode').value = n;
+      $('viewMode').value = $('phoneViewMode').value;
+      setViewMode($('phoneViewMode').value);
     $('reconnectBtn').disabled = true;
     $('fsReconnectBtn').disabled = true;
     videoTrackReceived = false;
@@ -1076,14 +1110,13 @@ body.fs-active.controls-hidden #viewerControls{
     hidePlayButtons();
 
     try {
-      await init();
       code = n;
       room = db.ref('rooms/' + n);
 
       const s = await room.once('value');
       const d = s.val();
       if (!d || !d.offer || d.expiresAt < Date.now()) {
-        throw new Error('الرمز غير موجود أو انتهت صلاحيته. أنشئ رمزاً جديداً من الكمبيوتر.');
+        throw new Error('جلسة الكمبيوتر غير موجودة أو انتهت. أعد تجهيز الكمبيوتر.');
       }
 
       peer();
@@ -1218,6 +1251,11 @@ body.fs-active.controls-hidden #viewerControls{
     }
     if (room && role === 'desktop') {
       room.remove().catch(() => {});
+      if (db && code) {
+        db.ref('activeRoom').transaction(current =>
+          current && String(current.code) === String(code) ? null : current
+        ).catch(() => {});
+      }
     }
     room = null;
 
